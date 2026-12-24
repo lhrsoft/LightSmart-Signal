@@ -117,7 +117,7 @@ python examples/signal_light.py off
 
 ## 颜色和文字提醒
 
-**当前请只发送颜色。** [开放 API](https://smart.c2345.com/developers/#signal-message) 已定义可选的 `message` 字段，iPhone 通知服务尚未启用。开放后，在轻智能「设置 → 开放 API → 开放灯文字通知」中开启，并允许系统通知。
+**公开版本目前请只发送颜色。** [开放 API](https://smart.c2345.com/developers/#signal-message) 已支持可选的 `message` 字段。iPhone 推送正式开放后，在轻智能「设置 → 允许推送通知」打开开关，并允许 iPhone 显示通知。该开关适用于整个 App，关闭不影响灯光。
 
 发送前检查两项条件。只有 `GET /api/v1/server` 返回 `phonePush: true`，且 `GET /api/v1/devices` 中目标开放灯的 `api.signalMessageVersion` 为 1，才在颜色请求中附加 `message`。任一条件不满足或无法确认，就省略这个字段。以下是两项条件都满足时的请求示例。
 
@@ -129,7 +129,12 @@ python examples/signal_light.py off
 }
 ```
 
-提示限一行，长度为 1–120 个 Unicode 码点。文字可能出现在锁屏上，请勿附带对话、口令或敏感信息。
+通知标题取自这台 iPhone 上的设备名称。正文直接显示 `message`，无需加设备名或前缀，也不能传 `title`。例如手机会显示以下内容。
+
+> **书桌提醒灯**<br>
+> 报告已生成，请确认是否发送。
+
+正文限一行，长度为 1–120 个 Unicode 码点。标题和正文都可能出现在锁屏上，请勿包含对话、口令或敏感信息。
 
 手机和灯分别接收提醒。灯的 `device_applied` 回执只代表设备已执行指令。手机请另看 `channels.phonePush`，`not_enabled` 表示通知未启用，`accepted` 表示 Apple 已受理，不能证明手机已显示或用户已读。
 
