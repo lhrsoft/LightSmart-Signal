@@ -2,11 +2,11 @@
 
 **电脑在公司，家里的灯也能告诉你 AI 忙到哪一步。** 让 Codex 改网页，或让 Gemini、Muse 整理报告。工作时亮蓝灯，等你确认时变橙，本轮结束变绿，中断变红。电脑和灯各自联网即可，**无需连接同一个 Wi-Fi**，也不用自己开发 App。
 
-*Follow AI tasks across networks. Blue means working, amber needs your approval, green marks the end of a reply, and red means interrupted.* [English guide](https://smart.c2345.com/en/developers/signal/)
+*Follow Codex, Muse, Gemini or any AI tool that can send HTTPS requests. See progress on a physical light across networks and get optional details on your iPhone without building an app.* [English guide](https://smart.c2345.com/en/developers/signal/)
 
-[![Codex 等待授权，开放灯亮橙色，iPhone 显示设备名和是否允许运行测试的消息。Codex needs approval, the lamp turns amber and the iPhone previews the question.](docs/images/codex-approval.png)](https://smart.c2345.com/#signal-light)
+[![Codex 等待授权，开放灯亮橙色，iPhone 显示设备名和是否允许运行测试的消息。Codex needs approval, the lamp turns amber and the iPhone shows the question.](docs/images/codex-approval.png)](https://smart.c2345.com/#signal-light)
 
-**iPhone 消息预览**　灯色告诉你什么时候需要回来，手机消息说明要确认什么。文字推送暂未向公众开放，现有 Codex 插件只发送灯色。
+**在 iPhone 上看详情。** 在支持通知的版本中，打开轻智能「设置 → 允许推送通知」，并允许 iPhone 显示通知。自动化工具可在换色时[附上一句提醒](https://smart.c2345.com/developers/signal/#iphone-alerts)。现有 Codex 插件只发送灯色。
 
 ## 把这盏灯交给 AI
 
@@ -16,7 +16,7 @@
 
 把下面这段话和任务一起发给能联网调用工具的 AI。
 
-> 请按 https://smart.c2345.com/developers/signal/ai.json 把本次任务的状态显示在我的开放灯上。开始工作亮蓝灯，需要我确认亮橙灯，回复结束亮绿灯，中断亮红灯。如果有多盏灯，先让我按名称选择。只从安全配置读取密钥，不要在聊天中索要或显示它。
+> 请按 https://smart.c2345.com/developers/signal/ai.json 把本次任务的状态显示在我的开放灯上。开始工作亮蓝灯，需要我确认亮橙灯，回复结束亮绿灯，中断亮红灯。若我已同意接收文字且通知可用，亮橙灯时附上一句不含敏感信息的提醒。如果有多盏灯，先让我按名称选择。只从安全配置读取密钥，不要在聊天中索要或显示它。
 
 自动跟随每个状态需要工具提供相应事件。使用本机 Codex 时可[安装插件](docs/hooks.md)。
 

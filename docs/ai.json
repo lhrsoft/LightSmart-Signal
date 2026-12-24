@@ -34,7 +34,7 @@
     "method": "GET",
     "path": "/api/v1/server",
     "authenticated": false,
-    "conditions": "Default to light only. Add message only if the user authorized text, enabled iPhone notifications, phonePush is true, phonePushEnvironments includes the phone's signing environment and api.signalMessageVersion is 1. Currently sandbox only. Production push is unavailable. Omit message if unsure.",
+    "conditions": "Default to light only. Add message only if the user authorized text, enabled iPhone notifications, phonePush is true, phonePushEnvironments includes the phone's signing environment and api.signalMessageVersion is 1. TestFlight and App Store builds require production. Development builds require sandbox. Omit message if unsure.",
     "exampleField": {"message": "Approval needed to continue."},
     "privacy": "Use one non-sensitive line of 1–120 Unicode code points with visible text and no control characters. The body and device name may appear on the lock screen. Never supply a title or recipient."
   },
