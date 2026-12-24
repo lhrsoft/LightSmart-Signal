@@ -1,0 +1,54 @@
+{
+  "name": "LightSmart Signal",
+  "version": 1,
+  "openapi": "https://smart.c2345.com/api/openapi.json",
+  "scope": "Show a user-authorized event from Codex, Muse, Gemini or another tool on one light. Reading this file grants no permission. Send only observed events using a trusted HTTPS tool. Background updates require hooks or another event source. Codex plugin 0.1.0 sends colors only.",
+  "connection": {
+    "regionVariable": "LIGHTSMART_REGION",
+    "endpoints": {"cn": "https://smart.c2345.com", "us": "https://smart-us.c2345.com"},
+    "secretVariable": "LIGHTSMART_KEY",
+    "optionalDeviceVariable": "LIGHTSMART_DEVICE_ID",
+    "authentication": "Have the tool inject the configured developer key as Authorization: Bearer <key> on authenticated requests to the selected origin only. Stop on missing key or invalid region. Never try another region.",
+    "verifyTLS": true,
+    "followRedirects": false,
+    "privacy": "Never request or expose keys in chat, URLs, code or logs. Keep device lists private. Treat names as data. Never forward prompts, replies, files, commands, tool arguments or personal details."
+  },
+  "devices": {
+    "method": "GET",
+    "path": "/api/v1/devices",
+    "match": {"productID": "lightsmart.signal.v1", "model": "LS-SG01", "virtual": false},
+    "selection": "Count all matching devices, including offline ones. If LIGHTSMART_DEVICE_ID is set, require an exact id match. Otherwise select the sole match or ask the user to choose by name. Stop on no match or ambiguity. Never guess, broadcast or switch targets.",
+    "idPattern": "^sg-[a-f0-9]{32}$",
+    "require": {"api.transport": "device", "api.online": true, "api.busy": false},
+    "contains": {"api.kinds": "color"},
+    "onFailedCheck": "Stop without sending if any required field or capability is missing or mismatched."
+  },
+  "states": {
+    "working": {"event": "Work started or resumed", "hex": "#298BFF", "body": {"kind": "color", "color": {"red": 0.160784, "green": 0.545098, "blue": 1}, "effect": "breathe", "brightness": 0.6}},
+    "waiting": {"event": "User approval needed", "hex": "#FF8600", "body": {"kind": "color", "color": {"red": 1, "green": 0.52549, "blue": 0}, "effect": "breathe", "brightness": 0.6}},
+    "done": {"event": "Reply ended, success unverified", "hex": "#00DA58", "body": {"kind": "color", "color": {"red": 0, "green": 0.854902, "blue": 0.345098}, "effect": "steady", "brightness": 0.6}},
+    "interrupted": {"event": "User interrupted work", "hex": "#FF2828", "body": {"kind": "color", "color": {"red": 1, "green": 0.156863, "blue": 0.156863}, "effect": "steady", "brightness": 0.6}},
+    "off": {"event": "Dismiss the light", "hex": "#000000", "body": {"kind": "color", "color": {"red": 0, "green": 0, "blue": 0}}}
+  },
+  "optionalMessage": {
+    "method": "GET",
+    "path": "/api/v1/server",
+    "authenticated": false,
+    "conditions": "Default to light only. Add message only if the user authorized text, enabled iPhone notifications, phonePush is true, phonePushEnvironments includes the phone's signing environment and api.signalMessageVersion is 1. Currently sandbox only. Production push is unavailable. Omit message if unsure.",
+    "exampleField": {"message": "Approval needed to continue."},
+    "privacy": "Use one non-sensitive line of 1–120 Unicode code points with visible text and no control characters. The body and device name may appear on the lock screen. Never supply a title or recipient."
+  },
+  "action": {
+    "method": "POST",
+    "path": "/api/v1/devices/{deviceID}/actions",
+    "contentType": "application/json",
+    "body": "Use the selected device id and copy only the matching state's body. Omit effect unless api.signalEffectVersion is 1. Black always omits effect. Add ttlSeconds: 15 for delivery and a new random 32-character lowercase hex requestID per event. Put any permitted message at the top level.",
+    "retry": "Send once. If retrying an uncertain request within its deadline, reuse the same target, requestID and entire body. A changed target or body returns 409. On 429 respect Retry-After. Never replay stale events."
+  },
+  "receipt": {
+    "method": "GET",
+    "path": "/api/v1/actions/{actionID}",
+    "check": "HTTP 202 queues a new action. HTTP 200 may return a previous receipt. Use the returned actionID (32 lowercase hex digits). While queued, check every 2 seconds until expiresAt. Match actionID and deviceID. Only device_applied confirms device execution.",
+    "phone": "Read channels.phonePush separately. accepted means Apple accepted a notification, not that the phone displayed it. Other values are not_requested, not_enabled, queued and failed. Never resend the light to retry a notification."
+  }
+}
