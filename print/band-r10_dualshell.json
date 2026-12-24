@@ -1,0 +1,169 @@
+{
+  "part": "LightSmart_Signal_S3_R10_DualShell.3mf",
+  "sha256": "1dade7f8e42f22625c8841958d91677d6e34d16a11db380a1863a424c23c1b67",
+  "layer": 5,
+  "z_slab_mm": [
+    0.8,
+    1.0
+  ],
+  "cadence_upper_bound_mm": 0.02,
+  "model_ring_width_mm": 0.4,
+  "samples": 2206,
+  "centre_clearance_lower_bound_mm": 0.18600000000000003,
+  "sections": {
+    "all": {
+      "samples": 2206,
+      "inner_radius_mm": {
+        "min": 2.634,
+        "mean": 2.71607,
+        "max": 2.75
+      },
+      "outer_radius_mm": {
+        "min": 3.19601,
+        "mean": 3.19889,
+        "max": 3.20035
+      },
+      "opening_mm": {
+        "min": 0.45,
+        "mean": 0.48282,
+        "max": 0.562
+      },
+      "min_centre_clearance_mm": 0.19601
+    },
+    "straights": {
+      "samples": 1200,
+      "inner_radius_mm": {
+        "min": 2.74702,
+        "mean": 2.74998,
+        "max": 2.75
+      },
+      "outer_radius_mm": {
+        "min": 3.2,
+        "mean": 3.2,
+        "max": 3.2
+      },
+      "opening_mm": {
+        "min": 0.45,
+        "mean": 0.45002,
+        "max": 0.45298
+      },
+      "min_centre_clearance_mm": 0.2
+    },
+    "arcs": {
+      "samples": 1006,
+      "inner_radius_mm": {
+        "min": 2.634,
+        "mean": 2.67562,
+        "max": 2.74768
+      },
+      "outer_radius_mm": {
+        "min": 3.19601,
+        "mean": 3.19758,
+        "max": 3.20035
+      },
+      "opening_mm": {
+        "min": 0.45232,
+        "mean": 0.52196,
+        "max": 0.562
+      },
+      "min_centre_clearance_mm": 0.19601
+    },
+    "right": {
+      "samples": 600,
+      "inner_radius_mm": {
+        "min": 2.74702,
+        "mean": 2.74998,
+        "max": 2.75
+      },
+      "outer_radius_mm": {
+        "min": 3.2,
+        "mean": 3.2,
+        "max": 3.2
+      },
+      "opening_mm": {
+        "min": 0.45,
+        "mean": 0.45002,
+        "max": 0.45298
+      },
+      "min_centre_clearance_mm": 0.2
+    },
+    "top": {
+      "samples": 503,
+      "inner_radius_mm": {
+        "min": 2.634,
+        "mean": 2.67481,
+        "max": 2.74756
+      },
+      "outer_radius_mm": {
+        "min": 3.19601,
+        "mean": 3.19742,
+        "max": 3.20028
+      },
+      "opening_mm": {
+        "min": 0.45244,
+        "mean": 0.52262,
+        "max": 0.562
+      },
+      "min_centre_clearance_mm": 0.19601
+    },
+    "left": {
+      "samples": 600,
+      "inner_radius_mm": {
+        "min": 2.74728,
+        "mean": 2.74998,
+        "max": 2.75
+      },
+      "outer_radius_mm": {
+        "min": 3.2,
+        "mean": 3.2,
+        "max": 3.2
+      },
+      "opening_mm": {
+        "min": 0.45,
+        "mean": 0.45002,
+        "max": 0.45272
+      },
+      "min_centre_clearance_mm": 0.2
+    },
+    "bottom": {
+      "samples": 503,
+      "inner_radius_mm": {
+        "min": 2.64022,
+        "mean": 2.67643,
+        "max": 2.74768
+      },
+      "outer_radius_mm": {
+        "min": 3.19629,
+        "mean": 3.19773,
+        "max": 3.20035
+      },
+      "opening_mm": {
+        "min": 0.45232,
+        "mean": 0.52129,
+        "max": 0.55881
+      },
+      "min_centre_clearance_mm": 0.19629
+    }
+  },
+  "midline_extrusion_layers_1_to_4": {
+    "1": {
+      "positive_clearance_samples": 0,
+      "largest_clearance_mm": 0
+    },
+    "2": {
+      "positive_clearance_samples": 0,
+      "largest_clearance_mm": 0
+    },
+    "3": {
+      "positive_clearance_samples": 0,
+      "largest_clearance_mm": 0
+    },
+    "4": {
+      "positive_clearance_samples": 0,
+      "largest_clearance_mm": 0
+    }
+  },
+  "open_along_entire_midline": true,
+  "method": "Section normals to the nominal capsule. Uses commanded line widths, straight segments, arcs and endpoints. The midpoint line is open continuously by the sampled minimum clearance less half the maximum sampling pitch. Widths reflect the tapered inner mask on layer 5, not the CAD opening at the bottom of the optical cavity. No print, bead deformation or shrinkage measured.",
+  "physical_print": false
+}

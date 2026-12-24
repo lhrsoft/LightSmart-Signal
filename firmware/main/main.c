@@ -54,8 +54,12 @@ static uint32_t frame_rgb;
 static int64_t animation_start_us;
 static esp_timer_handle_t animation_timer;
 static bool lit, failed, connected;
+/* 只记录本次通电期间的按键熄灯。selected 持有原色及模式，不缓存呼吸的瞬时帧。 */
+static bool hidden_by_button;
 static int64_t until_ms;
 static uint32_t light_generation;
+static signal_intro_t intro;
+static int64_t intro_start_ms;
 static volatile bool wifi_ready;
 static int64_t now_ms(void) { return esp_timer_get_time()/1000; }
 
@@ -137,6 +141,24 @@ static bool transmit_frame(const uint8_t grb[3]) {
     return true;
 }
 
+/* 指示灯不改变逻辑开关、用户的颜色、自动熄灭计时或命令回执。 */
+static bool indicator_frame(uint32_t rgb) {
+    if (frame_rgb==rgb) return true;
+    const uint8_t grb[3]={rgb>>8,rgb>>16,rgb};
+    return transmit_frame(grb);
+}
+
+static bool intro_tick(int64_t now) {
+    uint32_t rgb=signal_intro_frame(intro,now-intro_start_ms);
+    if (!indicator_frame(rgb)) return false;
+    if (!rgb) intro=INTRO_OFF;
+    return true;
+}
+
+static void dismiss_intro(void) {
+    if (indicator_frame(0)) intro=INTRO_OFF;
+}
+
 static void animation_tick(int64_t now) {
     if (!lit || selected.effect!=SIGNAL_BREATHE || restart_at || holding_pair) return;
     uint8_t frame[3];
@@ -195,6 +217,23 @@ static bool apply_color(int rgb,signal_effect_t effect) {
 
 static bool show(int rgb) { return apply_color(rgb,SIGNAL_LEGACY); }
 
+/* 真实指令（包括关灯）接管后不再恢复启动提示。普通配置同步不打断提示。 */
+static bool user_color(int rgb,signal_effect_t effect) {
+    if (!apply_color(rgb,effect)) return false;
+    hidden_by_button=false;
+    intro=INTRO_OFF;
+    return true;
+}
+
+static void reminder_tick(bool tap,int64_t now) {
+    signal_light_action_t action=signal_light_action(lit,hidden_by_button,tap,until_ms && now>=until_ms);
+    if (action==SIGNAL_KEEP) return;
+    // 开关复用现有输出路径。成功后才更新开关状态，保留 last_id 防止重复执行。
+    if (!show(action==SIGNAL_RECALL?-1:0)) return;
+    hidden_by_button=action==SIGNAL_HIDE && cfg.secret[0] && !cfg.ticket[0] && intro==INTRO_OFF;
+    ++revision;
+}
+
 static bool output(int pin, int ceiling, int seconds) {
     if (!signal_limits(pin,ceiling,seconds)) return false;
     bool changed=cfg.pin!=pin || cfg.ceiling!=ceiling || cfg.seconds!=seconds;
@@ -215,6 +254,7 @@ static bool output(int pin, int ceiling, int seconds) {
         ESP_ERROR_CHECK(rmt_enable(tx));
     }
     cfg.pin=pin; cfg.ceiling=ceiling; cfg.seconds=seconds;
+    if (!restore && intro!=INTRO_OFF) return intro_tick(now_ms());
     if (!show(restore?-1:0)) return false;
     if (restore && old_until && until_ms && old_until<until_ms) until_ms=old_until;
     return true;
@@ -230,7 +270,7 @@ static signal_result_t local_request(const signal_command_t *command,signal_snap
             status=SIGNAL_CONFLICT;
             goto done;
         }
-        failed=!apply_color(command->rgb,command->effect);
+        failed=!user_color(command->rgb,command->effect);
         memcpy(last_id,command->id,sizeof(last_id));
         ++revision;
     }
@@ -333,7 +373,7 @@ static int consume(cJSON *p,int64_t elapsed,int sent_revision) {
     if (!signal_hex(id,32) || !strcmp(id,last_id) || elapsed>=ttl || ttl>60000 || rgb< -1 || rgb>0xffffff) return 0;
     signal_effect_t effect;
     if (!signal_parse_effect(cmd,rgb,&effect)) return 0;
-    failed=!apply_color(rgb,effect);
+    failed=!user_color(rgb,effect);
     memcpy(last_id,id,sizeof(last_id)); ++revision;
     return 1;
 }
@@ -444,9 +484,14 @@ static void cloud(void *unused) {
         }
         if (status==400 && peer.code[0]) peer=(peer_t){0};
         int state=(status==200 && p)?consume(p,now_ms()-started,sent_revision):-1;
+        if (state>=0 && intro==INTRO_REGISTER) dismiss_intro();
         if (state<0) {
             connected=false;
-            if (status==401 || status==403 || status==410) {if(lit)show(0);delay=60000;}
+            if (status==401 || status==403 || status==410) {
+                hidden_by_button=false;
+                if (lit) show(0);
+                delay=60000;
+            }
             else delay=delay<15000?delay*2:30000;
         } else delay=state==1?150:2000;
         if (changed) delay=150;
@@ -589,17 +634,12 @@ static void start_pairing(void) {
     pairing.window_end=now_ms()+SIGNAL_PAIR_WINDOW_MS;
 }
 
-/* 提示不写入 NVS。只用保存的灯脚、首次默认脚或手机明确选择的脚，不扫描 GPIO。 */
-static bool indicator_frame(uint32_t rgb) {
-    if (frame_rgb==rgb) return true;
-    const uint8_t grb[3]={rgb>>8,rgb>>16,rgb};
-    return transmit_frame(grb);
-}
-
+/* 只用保存的灯脚、首次默认脚或手机明确选择的脚，不扫描 GPIO。 */
 static bool pairing_light(signal_phase_t phase,int64_t now) {
     int pin=signal_pin(cfg.pin)?cfg.pin:SIGNAL_DEFAULT_PIN;
-    if (phase==PAIR_ARMED || phase==PAIR_CONFIRMED) pin=pairing.pin;
+    if (phase!=PAIR_IDLE) pin=pairing.pin;
     if ((!tx || cfg.pin!=pin) && !output(pin,3,0)) return false;
+    if (phase==PAIR_JOINED) now-=restart_at-SIGNAL_JOIN_GRACE_MS;
     return indicator_frame(signal_pair_frame(phase,(uint32_t)now));
 }
 
@@ -636,7 +676,7 @@ static void pairing_tick(int64_t now) {
             }
             memset(&candidate,0,sizeof(candidate));
             pairing.phase=PAIR_JOINED;
-            restart_at=now+6000;
+            restart_at=now+SIGNAL_JOIN_GRACE_MS;
         } else if (wifi_disconnected || now>=retry_until) join_error();
     } else if (pairing.phase!=PAIR_JOINED) {
         if (now>=pairing.deadline || now>=pairing.window_end) signal_disconnect(&pairing);
@@ -670,7 +710,12 @@ static bool serial_command(cJSON *p) {
     }
     if (!strcmp(op,"preview") && !cfg.secret[0] && !provisioning && !holding_pair) {
         int pin=number(p,"pin",-1),cap=number(p,"ceiling",3),rgb=number(p,"rgb",-1);
-        if (rgb>=0 && rgb<=0xffffff && output(pin,cap,60) && show(rgb)) {
+        if (rgb>=0 && rgb<=0xffffff && output(pin,cap,60) && user_color(rgb,SIGNAL_LEGACY)) {
+            /* 非零试色结束后恢复未配网白灯，不重播上电动画。显式熄灯仍然优先。 */
+            if (rgb) {
+                intro=INTRO_WAIT;
+                intro_start_ms=now_ms();
+            }
             puts("SIGNAL OK"); return false;
         }
     }
@@ -692,13 +737,16 @@ void app_main(void) {
     setvbuf(stdout,NULL,_IONBF,0);
     size_t size=sizeof(cfg);
     if (nvs_get_blob(storage,"config",&cfg,&size)!=ESP_OK || size!=sizeof(cfg)) cfg=(settings_t){0};
-    signal_start_t mode=signal_start(esp_reset_reason()==ESP_RST_SW,&next_boot,cfg.secret[0]!=0);
+    bool software_reset=esp_reset_reason()==ESP_RST_SW;
+    signal_start_t mode=signal_start(software_reset,&next_boot,cfg.secret[0]!=0);
     read_route();
+    intro=signal_intro_start(mode,software_reset,cfg.ticket[0]!=0);
+    intro_start_ms=now_ms();
     if (signal_limits(cfg.pin,cfg.ceiling,cfg.seconds)) output(cfg.pin,cfg.ceiling,cfg.seconds);
     if (mode==SIGNAL_WAIT && !tx) output(SIGNAL_DEFAULT_PIN,3,0);
     printf("SIGNAL READY %s\n",SIGNAL_CHIP);
     if (mode==SIGNAL_PAIR) start_pairing();
-    else if (mode==SIGNAL_RECONNECT) {
+    else if (mode==SIGNAL_RECONNECT || mode==SIGNAL_REGISTER) {
         prepare_animation();
         snprintf(boot,sizeof(boot),"%08lx%08lx",(unsigned long)esp_random(),(unsigned long)esp_random());
         xTaskCreate(cloud,"signal_cloud",16384,NULL,4,NULL);
@@ -731,8 +779,9 @@ void app_main(void) {
         xSemaphoreTake(guard,portMAX_DELAY);
         int64_t now=now_ms();
         if (provisioning) pairing_tick(now);
+        bool colorful=(intro==INTRO_COLOR || intro==INTRO_COLOR_TO_WAIT) && now-intro_start_ms<SIGNAL_INTRO_MS;
         signal_press_t press=signal_press(&button,gpio_get_level(SIGNAL_BUTTON_GPIO)==0,(uint32_t)now,
-                                          light_generation,!provisioning && lit);
+                                          light_generation,!provisioning && !restart_at && (lit || hidden_by_button || colorful));
         bool can_pair=!restart_at && pairing.phase!=PAIR_QUEUED && pairing.phase!=PAIR_JOINING;
         holding_pair=button.held && can_pair;
         if (holding_pair && !provisioning) pairing_light(PAIR_IDLE,now);
@@ -740,14 +789,14 @@ void app_main(void) {
             next_boot=SIGNAL_PAIR_BOOT;
             restart_at=now;
         }
-        if (!provisioning && !holding_pair && lit &&
-            (press==SIGNAL_PRESS_SHORT || (until_ms && now>=until_ms))) {
-            // 不清除 last_id，云端重发旧指令也不会重新亮灯。下一条新指令照常执行。
-            if (show(0)) ++revision;
+        if (!provisioning && !holding_pair && !restart_at)
+            reminder_tick(press==SIGNAL_PRESS_SHORT,now);
+        if (intro!=INTRO_OFF && tx && !lit && !holding_pair && !restart_at) {
+            if (colorful && press==SIGNAL_PRESS_SHORT) dismiss_intro();
+            else intro_tick(now);
         }
-        if (mode==SIGNAL_WAIT && tx && !lit && !holding_pair && !restart_at)
-            indicator_frame(signal_wait_frame((uint32_t)now));
         bool restart=restart_at && now>=restart_at;
+        if (restart && pairing.phase==PAIR_JOINED) next_boot=SIGNAL_REGISTER_BOOT;
         xSemaphoreGive(guard);
         if (restart) esp_restart();
     }

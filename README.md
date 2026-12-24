@@ -10,7 +10,7 @@
 
 ## 把这盏灯交给 AI
 
-1. **配对。** 新灯通电后，柔白灯缓慢呼吸。长按配网键 5 秒再松开，灯光变蓝。3 分钟内在轻智能「添加设备」中选「开放灯」，选择开发板，确认蓝灯后连接 Wi-Fi。
+1. **配对。** 新灯通电后，长按配网键 5 秒再松开。看到蓝灯缓慢呼吸后，3 分钟内在轻智能「添加设备」中选「开放灯」，选择开发板，确认蓝灯后连接 Wi-Fi。无需等待开机灯效结束。
 2. **复制 Key。** 打开「设置 → 开放 API → 创建开发者 Key」，确认后点「复制」。已有 Key 直接复制。剪贴板仅限这台 iPhone，2 分钟后失效。跨设备可用自己的加密密码管理器转存。
 3. **安全配置。** 在可信工具的「密钥 / Secrets」中把 Key 保存为 `LIGHTSMART_KEY`。将 `LIGHTSMART_REGION` 设为轻智能「设置 → 地区」对应的值，中国大陆填 `cn`，美国填 `us`。Key 可以控制账号下的设备，**不要粘贴到聊天框**。
 
@@ -20,4 +20,12 @@
 
 自动跟随每个状态需要工具提供相应事件。使用本机 Codex 时可[安装插件](docs/hooks.md)。
 
-[AI 接入文件](docs/ai.json) · [固件与外壳下载](https://github.com/lhrsoft/LightSmart-Signal/releases/latest) · [组装和配对](docs/setup.md) · [技术资料](docs/README.md) · [MIT](LICENSE) · [第三方许可](NOTICE.md)
+## 自己做一盏
+
+给空白开发板下载[对应芯片的 0.4.3 固件](https://github.com/lhrsoft/LightSmart-Signal/releases/tag/v0.4.3)。收到提醒时，短按配网键熄灯，再按一下恢复刚才的颜色、亮度和灯效。
+
+双 Type-C 的 S3 板可选[两款 R10 外壳](hardware/PRINT.md)，同一底盒可换环形或整面透光上盖。用一卷白色 PETG 即可打印。[下载双盖打印包](https://smart.c2345.com/downloads/signal/v0.4.3/LightSmart_Signal_S3_R10_PETG.zip)
+
+[![R10 同一个底盒可装环形或整面透光上盖。R10 ring and full-window covers share one base.](hardware/preview.png)](hardware/PRINT.md)
+
+[AI 接入文件](docs/ai.json) · [官网镜像](https://smart.c2345.com/developers/signal/#downloads) · [组装和配对](docs/setup.md) · [技术资料](docs/README.md) · [MIT](LICENSE) · [第三方许可](NOTICE.md)

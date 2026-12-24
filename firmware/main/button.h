@@ -16,7 +16,7 @@
 #endif
 
 typedef struct {
-    bool initialized, ready, raw, down, had_light, held;
+    bool initialized, ready, raw, down, tap_armed, held;
     uint32_t edge_at, pressed_at, pressed_generation;
 } signal_button_t;
 
@@ -24,14 +24,14 @@ typedef enum { SIGNAL_PRESS_NONE, SIGNAL_PRESS_SHORT, SIGNAL_PRESS_LONG } signal
 
 /* 上电先等稳定松开。仅在放开后触发一次，以免按住 BOOT 重启误入下载模式。 */
 static inline signal_press_t signal_press(signal_button_t *b, bool pressed, uint32_t now,
-                                          uint32_t generation, bool lit) {
+                                          uint32_t generation, bool can_tap) {
     if (!b->initialized || b->raw != pressed) {
         b->initialized=true;
         b->raw=pressed;
         b->edge_at=now;
         if (pressed && !b->down) {
             b->pressed_generation=generation;
-            b->had_light=lit;
+            b->tap_armed=can_tap;
         }
         return SIGNAL_PRESS_NONE;
     }
@@ -53,12 +53,22 @@ static inline signal_press_t signal_press(signal_button_t *b, bool pressed, uint
     bool pair=b->held || duration>=SIGNAL_PAIR_HOLD_MS;
     b->held=false;
     if (pair) return SIGNAL_PRESS_LONG;
-    if (duration<1200 && b->had_light && lit && b->pressed_generation==generation)
+    if (duration<1200 && b->tap_armed && can_tap && b->pressed_generation==generation)
         return SIGNAL_PRESS_SHORT;
     return SIGNAL_PRESS_NONE;
 }
 
 static inline bool signal_tap(signal_button_t *b, bool pressed, uint32_t now,
-                              uint32_t generation, bool lit) {
-    return signal_press(b,pressed,now,generation,lit)==SIGNAL_PRESS_SHORT;
+                              uint32_t generation, bool can_tap) {
+    return signal_press(b,pressed,now,generation,can_tap)==SIGNAL_PRESS_SHORT;
+}
+
+/* 只有按键熄灭的提醒才能再按恢复。超时和松键同一刻发生时，超时优先。 */
+typedef enum { SIGNAL_KEEP, SIGNAL_HIDE, SIGNAL_RECALL, SIGNAL_EXPIRE } signal_light_action_t;
+
+static inline signal_light_action_t signal_light_action(bool lit, bool hidden, bool tap, bool expired) {
+    if (lit && expired) return SIGNAL_EXPIRE;
+    if (!tap) return SIGNAL_KEEP;
+    if (lit) return SIGNAL_HIDE;
+    return hidden ? SIGNAL_RECALL : SIGNAL_KEEP;
 }

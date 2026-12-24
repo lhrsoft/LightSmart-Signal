@@ -1,0 +1,1874 @@
+{
+  "part": "LightSmart_Signal_S3_R10_DualFull.3mf",
+  "plate_sha256": "9b40dffbccf9d492cafaaa19431acafcf7975a050be1b62635c3cc734d251b21",
+  "plate_coordinates_mm": {
+    "01_base": [
+      76.0,
+      128.0
+    ],
+    "02_lid": [
+      119.0,
+      128.0
+    ],
+    "05_full_lid": [
+      162.0,
+      128.0
+    ],
+    "03_button": [
+      202.0,
+      115.0
+    ],
+    "04_keeper": [
+      202.0,
+      141.0
+    ]
+  },
+  "mesh_bounds_mm": {
+    "01_base": [
+      [
+        59.2,
+        94.15,
+        0.0
+      ],
+      [
+        92.8,
+        161.85,
+        9.0
+      ]
+    ],
+    "02_lid": [
+      [
+        102.2,
+        94.15,
+        0.0
+      ],
+      [
+        135.8,
+        161.85,
+        7.65
+      ]
+    ],
+    "05_full_lid": [
+      [
+        145.2,
+        94.15,
+        0.0
+      ],
+      [
+        178.8,
+        161.85,
+        7.65
+      ]
+    ],
+    "03_button": [
+      [
+        197.2,
+        110.2,
+        0.0
+      ],
+      [
+        206.8,
+        119.8,
+        6.8
+      ]
+    ],
+    "04_keeper": [
+      [
+        195.15,
+        135.525,
+        0.0
+      ],
+      [
+        208.85,
+        146.475,
+        1.2
+      ]
+    ]
+  },
+  "minimum_clearance_mm": 9.4,
+  "mesh_box_separations_mm": {
+    "01_base / 02_lid": 9.4,
+    "01_base / 05_full_lid": 52.4,
+    "01_base / 03_button": 104.4,
+    "01_base / 04_keeper": 102.35,
+    "02_lid / 05_full_lid": 9.4,
+    "02_lid / 03_button": 61.4,
+    "02_lid / 04_keeper": 59.35,
+    "05_full_lid / 03_button": 18.4,
+    "05_full_lid / 04_keeper": 16.35,
+    "03_button / 04_keeper": 15.725
+  },
+  "solid_bottom_layers_both_lids": 36,
+  "full_window_flat_area_mm2": 108.95911,
+  "full_lid_nominal_film_mm": 0.8,
+  "physical_fit": false,
+  "aperture_layer_5": {
+    "probes_per_radius": 48,
+    "hit_counts_by_radius_mm": {
+      "2.4": 48,
+      "2.9": 0,
+      "3.1": 0,
+      "3.45": 48
+    },
+    "hit_indexes_by_radius_mm": {
+      "2.4": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47
+      ],
+      "2.9": [],
+      "3.1": [],
+      "3.45": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47
+      ]
+    }
+  },
+  "keeper_rst_probe_mm": {
+    "x": [
+      3.44,
+      5.44,
+      7.44
+    ],
+    "y": [
+      32.5,
+      33.0,
+      33.49
+    ],
+    "mesh_depth_mm": 0.8
+  },
+  "keeper_body_probe_mm": {
+    "x": [
+      10.2,
+      11.2,
+      12.2
+    ],
+    "y": [
+      25.25,
+      28.25,
+      32.5
+    ],
+    "mesh_depth_mm": 1.2
+  },
+  "keeper_samples_between_lines": [
+    {
+      "x_mm": 10.2,
+      "y_mm": 25.25,
+      "layer": 2,
+      "nearest_line_edge_mm": 0.0157
+    },
+    {
+      "x_mm": 12.2,
+      "y_mm": 32.5,
+      "layer": 1,
+      "nearest_line_edge_mm": 0.036
+    }
+  ],
+  "lip_top_probe": {
+    "first_layer": 19,
+    "x_mm": [
+      -10,
+      -5.7,
+      0,
+      5.7,
+      10
+    ],
+    "depths_mm": [
+      0.22,
+      0.65,
+      1.08
+    ]
+  },
+  "parts": [
+    "01_base",
+    "02_lid",
+    "05_full_lid",
+    "03_button",
+    "04_keeper"
+  ],
+  "gcode_lid_origin_mm": [
+    119.0,
+    126.0
+  ],
+  "side_seam": {
+    "x_mm": [
+      -16.1,
+      16.1
+    ],
+    "z_mm": 9.0,
+    "mesh_continuous_y_mm": [
+      2.0,
+      62.7
+    ],
+    "gcode_y_samples_mm": {
+      "former_ramp": [
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0,
+        5.5,
+        6.0,
+        6.5,
+        7.0,
+        7.5,
+        8.0,
+        8.5,
+        9.0
+      ],
+      "former_notch": [
+        23.0,
+        23.5,
+        24.0,
+        24.5,
+        25.0,
+        25.5,
+        26.0,
+        26.5,
+        27.0,
+        27.5,
+        28.0,
+        28.5,
+        29.0,
+        29.5,
+        30.0,
+        30.5,
+        31.0,
+        31.5,
+        32.0,
+        32.5,
+        33.0
+      ]
+    },
+    "mesh_flat_both_sides": true
+  },
+  "front_sample_depth_mm": 1.0,
+  "ring_width_mm": 0.4,
+  "ring_midline_radius_mm": 3.0,
+  "ring_membrane_mm": 0.8,
+  "window_centre_thickness_mm": 5.4,
+  "window_shield_samples_mm": [
+    [
+      -4.0,
+      -6
+    ],
+    [
+      -4.0,
+      -5
+    ],
+    [
+      -4.0,
+      -4
+    ],
+    [
+      -4.0,
+      -3
+    ],
+    [
+      -4.0,
+      -2
+    ],
+    [
+      -4.0,
+      -1
+    ],
+    [
+      -4.0,
+      0
+    ],
+    [
+      -4.0,
+      1
+    ],
+    [
+      -4.0,
+      2
+    ],
+    [
+      -4.0,
+      3
+    ],
+    [
+      -4.0,
+      4
+    ],
+    [
+      -4.0,
+      5
+    ],
+    [
+      -4.0,
+      6
+    ],
+    [
+      4.0,
+      -6
+    ],
+    [
+      4.0,
+      -5
+    ],
+    [
+      4.0,
+      -4
+    ],
+    [
+      4.0,
+      -3
+    ],
+    [
+      4.0,
+      -2
+    ],
+    [
+      4.0,
+      -1
+    ],
+    [
+      4.0,
+      0
+    ],
+    [
+      4.0,
+      1
+    ],
+    [
+      4.0,
+      2
+    ],
+    [
+      4.0,
+      3
+    ],
+    [
+      4.0,
+      4
+    ],
+    [
+      4.0,
+      5
+    ],
+    [
+      4.0,
+      6
+    ],
+    [
+      3.863703,
+      -7.035276
+    ],
+    [
+      3.464102,
+      -8.0
+    ],
+    [
+      2.828427,
+      -8.828427
+    ],
+    [
+      2.0,
+      -9.464102
+    ],
+    [
+      1.035276,
+      -9.863703
+    ],
+    [
+      0.0,
+      -10.0
+    ],
+    [
+      -1.035276,
+      -9.863703
+    ],
+    [
+      -2.0,
+      -9.464102
+    ],
+    [
+      -2.828427,
+      -8.828427
+    ],
+    [
+      -3.464102,
+      -8.0
+    ],
+    [
+      -3.863703,
+      -7.035276
+    ],
+    [
+      3.863703,
+      7.035276
+    ],
+    [
+      3.464102,
+      8.0
+    ],
+    [
+      2.828427,
+      8.828427
+    ],
+    [
+      2.0,
+      9.464102
+    ],
+    [
+      1.035276,
+      9.863703
+    ],
+    [
+      0.0,
+      10.0
+    ],
+    [
+      -1.035276,
+      9.863703
+    ],
+    [
+      -2.0,
+      9.464102
+    ],
+    [
+      -2.828427,
+      8.828427
+    ],
+    [
+      -3.464102,
+      8.0
+    ],
+    [
+      -3.863703,
+      7.035276
+    ]
+  ],
+  "window_shield_thickness_mm": [
+    5.6,
+    5.6,
+    5.6,
+    5.6,
+    7.2,
+    7.2,
+    7.2,
+    7.2,
+    7.2,
+    7.2,
+    7.2,
+    7.2,
+    7.2,
+    5.6,
+    5.6,
+    5.6,
+    5.6,
+    7.2,
+    7.2,
+    7.2,
+    7.2,
+    7.2,
+    7.2,
+    7.2,
+    7.2,
+    7.55,
+    5.6,
+    5.6,
+    5.6,
+    5.6,
+    5.6,
+    5.6,
+    5.6,
+    5.6,
+    5.6,
+    5.6,
+    5.6,
+    7.2,
+    7.2,
+    7.2,
+    7.2,
+    7.2,
+    7.2,
+    7.2,
+    7.2,
+    7.2,
+    7.2,
+    7.2
+  ],
+  "component_relief_samples_pcb_mm": [
+    [
+      -9.2692,
+      21.0308
+    ],
+    [
+      -9.36,
+      21.4
+    ],
+    [
+      -9.36,
+      22.4
+    ],
+    [
+      -9.36,
+      23.4
+    ],
+    [
+      -9.36,
+      24.4
+    ],
+    [
+      -9.46719,
+      20.83281
+    ],
+    [
+      -9.64,
+      21.4
+    ],
+    [
+      -9.64,
+      22.4
+    ],
+    [
+      -9.64,
+      23.4
+    ],
+    [
+      -9.64,
+      24.4
+    ],
+    [
+      -1.1308,
+      21.0308
+    ],
+    [
+      -1.04,
+      21.4
+    ],
+    [
+      -1.04,
+      22.4
+    ],
+    [
+      -1.04,
+      23.4
+    ],
+    [
+      -1.04,
+      24.4
+    ],
+    [
+      -0.93281,
+      20.83281
+    ],
+    [
+      -0.76,
+      21.4
+    ],
+    [
+      -0.76,
+      22.4
+    ],
+    [
+      -0.76,
+      23.4
+    ],
+    [
+      -0.76,
+      24.4
+    ],
+    [
+      -9.68,
+      24.4
+    ],
+    [
+      -9.56,
+      24.4
+    ]
+  ],
+  "component_relief_depth_mm": [
+    5.6,
+    5.6,
+    5.6,
+    5.6,
+    5.6,
+    7.2,
+    7.2,
+    7.2,
+    7.2,
+    7.2,
+    5.6,
+    5.6,
+    5.6,
+    5.6,
+    5.6,
+    7.2,
+    7.2,
+    7.2,
+    7.2,
+    7.2,
+    7.2,
+    7.2
+  ],
+  "relief_samples_between_lines": [
+    {
+      "x_mm": -9.64,
+      "y_mm": 24.4,
+      "layer": 11,
+      "nearest_line_edge_mm": 0.00671
+    }
+  ],
+  "window_centre_tip_area_mm2": 2.9851,
+  "window_centre_samples_mm": [
+    [
+      0,
+      -1.2000000000000002
+    ],
+    [
+      0,
+      -0.8
+    ],
+    [
+      0,
+      -0.4
+    ],
+    [
+      0,
+      0.0
+    ],
+    [
+      0,
+      0.4
+    ],
+    [
+      0,
+      0.8
+    ],
+    [
+      0,
+      1.2000000000000002
+    ]
+  ],
+  "time_estimate": "1h 1m 35s",
+  "bambu_studio": "2.8.3.66",
+  "printer": "P1S, offline geometric slice only",
+  "filament": "Generic PETG",
+  "nozzle_mm": 0.4,
+  "layer_mm": 0.2,
+  "wall_loops": 3,
+  "support": false,
+  "warnings": 0,
+  "plate_layers": 45,
+  "weight_g_estimate": 28.74,
+  "plate_triangles": 75042,
+  "window_flat_area_mm2": 17.1373,
+  "window_offset_samples_mm": [
+    [
+      -3.0,
+      -6
+    ],
+    [
+      -3.0,
+      -5
+    ],
+    [
+      -3.0,
+      -4
+    ],
+    [
+      -3.0,
+      -3
+    ],
+    [
+      -3.0,
+      -2
+    ],
+    [
+      -3.0,
+      -1
+    ],
+    [
+      -3.0,
+      0
+    ],
+    [
+      -3.0,
+      1
+    ],
+    [
+      -3.0,
+      2
+    ],
+    [
+      -3.0,
+      3
+    ],
+    [
+      -3.0,
+      4
+    ],
+    [
+      -3.0,
+      5
+    ],
+    [
+      -3.0,
+      6
+    ],
+    [
+      3.0,
+      -6
+    ],
+    [
+      3.0,
+      -5
+    ],
+    [
+      3.0,
+      -4
+    ],
+    [
+      3.0,
+      -3
+    ],
+    [
+      3.0,
+      -2
+    ],
+    [
+      3.0,
+      -1
+    ],
+    [
+      3.0,
+      0
+    ],
+    [
+      3.0,
+      1
+    ],
+    [
+      3.0,
+      2
+    ],
+    [
+      3.0,
+      3
+    ],
+    [
+      3.0,
+      4
+    ],
+    [
+      3.0,
+      5
+    ],
+    [
+      3.0,
+      6
+    ],
+    [
+      2.897777,
+      -6.776457
+    ],
+    [
+      2.598076,
+      -7.5
+    ],
+    [
+      2.12132,
+      -8.12132
+    ],
+    [
+      1.5,
+      -8.598076
+    ],
+    [
+      0.776457,
+      -8.897777
+    ],
+    [
+      0.0,
+      -9.0
+    ],
+    [
+      -0.776457,
+      -8.897777
+    ],
+    [
+      -1.5,
+      -8.598076
+    ],
+    [
+      -2.12132,
+      -8.12132
+    ],
+    [
+      -2.598076,
+      -7.5
+    ],
+    [
+      -2.897777,
+      -6.776457
+    ],
+    [
+      2.897777,
+      6.776457
+    ],
+    [
+      2.598076,
+      7.5
+    ],
+    [
+      2.12132,
+      8.12132
+    ],
+    [
+      1.5,
+      8.598076
+    ],
+    [
+      0.776457,
+      8.897777
+    ],
+    [
+      0.0,
+      9.0
+    ],
+    [
+      -0.776457,
+      8.897777
+    ],
+    [
+      -1.5,
+      8.598076
+    ],
+    [
+      -2.12132,
+      8.12132
+    ],
+    [
+      -2.598076,
+      7.5
+    ],
+    [
+      -2.897777,
+      6.776457
+    ]
+  ],
+  "extruded_layers_under_red": [
+    32,
+    32,
+    32
+  ],
+  "window_layers": [
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4
+  ],
+  "window_centre_layers": [
+    27,
+    27,
+    27,
+    27,
+    27,
+    27,
+    27
+  ],
+  "window_shield_layers": [
+    28,
+    28,
+    28,
+    28,
+    36,
+    36,
+    36,
+    36,
+    36,
+    36,
+    36,
+    36,
+    36,
+    28,
+    28,
+    28,
+    28,
+    36,
+    36,
+    36,
+    36,
+    36,
+    36,
+    36,
+    36,
+    38,
+    28,
+    28,
+    28,
+    28,
+    28,
+    28,
+    28,
+    28,
+    28,
+    28,
+    28,
+    36,
+    36,
+    36,
+    36,
+    36,
+    36,
+    36,
+    36,
+    36,
+    36,
+    36
+  ],
+  "component_relief_layers": [
+    28,
+    28,
+    28,
+    28,
+    28,
+    36,
+    36,
+    36,
+    36,
+    35,
+    28,
+    28,
+    28,
+    28,
+    28,
+    36,
+    36,
+    36,
+    36,
+    36,
+    36,
+    36
+  ],
+  "roof_behind_button_layers": [
+    12,
+    12,
+    12
+  ],
+  "button_bore_layers": 0,
+  "wing_layers": [
+    36,
+    36
+  ],
+  "front_guide_layers": [
+    36,
+    36
+  ],
+  "flat_tail_layers": [
+    12,
+    12,
+    12,
+    12,
+    12,
+    12,
+    12,
+    12,
+    12,
+    12,
+    12,
+    12,
+    12,
+    12,
+    12,
+    12,
+    12,
+    12
+  ],
+  "wide_guide_layers": [
+    29,
+    29
+  ],
+  "wide_wing_layers": [
+    36,
+    36
+  ],
+  "rear_lid_wall_layers": [
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22
+  ],
+  "former_ramp_lid_layers": [
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22
+  ],
+  "former_notch_lid_layers": [
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22
+  ],
+  "front_bezel_layers": [
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22
+  ],
+  "continuous_edge_layers": [
+    22,
+    22
+  ],
+  "usb_upper_layers": [
+    22,
+    22
+  ],
+  "separate_key_layers": 34,
+  "keeper_back_layers": 6,
+  "keeper_opening_layers": 0,
+  "keeper_rst_layers": [
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4
+  ],
+  "keeper_body_line_hits": [
+    5,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    5
+  ],
+  "rear_stop_layers": [
+    45,
+    45
+  ],
+  "tail_slot_floor_layers": [
+    8,
+    8
+  ],
+  "key_socket_floor_layers": [
+    30,
+    30
+  ],
+  "key_socket_wall_layers": [
+    45,
+    45
+  ],
+  "reverse_contact_wall_layers": [
+    45,
+    45
+  ],
+  "rear_base_wall_layers": [
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45
+  ],
+  "former_ramp_base_layers": [
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45
+  ],
+  "former_notch_base_layers": [
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45
+  ],
+  "front_web_layers": [
+    24,
+    24,
+    24,
+    24,
+    24,
+    24,
+    24,
+    24,
+    24,
+    24,
+    24,
+    24,
+    24
+  ],
+  "usb_end_layers": [
+    45,
+    45
+  ],
+  "usb_lower_layers": [
+    24,
+    24
+  ],
+  "usb_jamb_layers": [
+    45,
+    45
+  ],
+  "usb_lip_top_layers": [
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6
+  ],
+  "sample_method": "R10 Ring. 3MF vertical ray checks compared to G-code line and arc coverage from layer 1 at the annulus midline (26 points on the straight sections and 11 on each curved end), the central axis and the outer shield. All included shells checked on both flat side seams, with 0.50 mm pitch over the old ramps and notches. No support extrusion.",
+  "physical_print": false,
+  "object_count": 5,
+  "object_layers": {
+    "04_keeper": 6,
+    "03_button": 34,
+    "05_full_lid": 38,
+    "02_lid": 38,
+    "01_base": 45
+  },
+  "gcode_bbox_min_endpoints_gap_mm": 9.82,
+  "gcode_full_lid_origin_mm": [
+    162.0,
+    126.0
+  ],
+  "full_lid_probe_hits": {
+    "window": [
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4
+    ],
+    "shield": [
+      28,
+      28,
+      28,
+      28,
+      36,
+      36,
+      36,
+      36,
+      36,
+      36,
+      36,
+      36,
+      36,
+      28,
+      28,
+      28,
+      28,
+      36,
+      36,
+      36,
+      36,
+      36,
+      36,
+      36,
+      36,
+      38,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      36,
+      36,
+      36,
+      36,
+      36,
+      36,
+      36,
+      36,
+      36,
+      36,
+      36
+    ],
+    "relief": [
+      28,
+      28,
+      28,
+      28,
+      28,
+      36,
+      36,
+      36,
+      36,
+      35,
+      28,
+      28,
+      28,
+      28,
+      28,
+      36,
+      36,
+      36,
+      36,
+      36,
+      36,
+      36
+    ],
+    "bore": [
+      0
+    ],
+    "red": [
+      32,
+      32,
+      32
+    ],
+    "rim": [
+      22,
+      22,
+      22,
+      22,
+      22,
+      22,
+      22,
+      22,
+      22,
+      22,
+      22,
+      22,
+      22,
+      22,
+      22,
+      22
+    ],
+    "usb": [
+      22,
+      22
+    ],
+    "wing": [
+      36,
+      36
+    ]
+  },
+  "full_lid_relief_interline_points": [
+    {
+      "x_mm": -9.64,
+      "y_mm": 24.4,
+      "layer": 11,
+      "distance_to_nearest_line_edge_mm": 0.00671
+    }
+  ],
+  "full_window_grid": {
+    "grid_pitch_mm": 0.1,
+    "minimum_distance_to_model_edge_mm": 0.2,
+    "probe_count": 10137,
+    "first_four_layers_outside_line_counts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "layer_5_clearance_minimum_mm": 0.19601
+  },
+  "ring_opening": {
+    "part": "LightSmart_Signal_S3_R10_DualFull.3mf",
+    "sha256": "9b40dffbccf9d492cafaaa19431acafcf7975a050be1b62635c3cc734d251b21",
+    "layer": 5,
+    "z_slab_mm": [
+      0.8,
+      1.0
+    ],
+    "cadence_upper_bound_mm": 0.02,
+    "model_ring_width_mm": 0.4,
+    "samples": 2206,
+    "centre_clearance_lower_bound_mm": 0.18600000000000003,
+    "sections": {
+      "all": {
+        "samples": 2206,
+        "inner_radius_mm": {
+          "min": 2.634,
+          "mean": 2.71607,
+          "max": 2.75
+        },
+        "outer_radius_mm": {
+          "min": 3.19601,
+          "mean": 3.19889,
+          "max": 3.20035
+        },
+        "opening_mm": {
+          "min": 0.45,
+          "mean": 0.48282,
+          "max": 0.562
+        },
+        "min_centre_clearance_mm": 0.19601
+      },
+      "straights": {
+        "samples": 1200,
+        "inner_radius_mm": {
+          "min": 2.74702,
+          "mean": 2.74998,
+          "max": 2.75
+        },
+        "outer_radius_mm": {
+          "min": 3.2,
+          "mean": 3.2,
+          "max": 3.2
+        },
+        "opening_mm": {
+          "min": 0.45,
+          "mean": 0.45002,
+          "max": 0.45298
+        },
+        "min_centre_clearance_mm": 0.2
+      },
+      "arcs": {
+        "samples": 1006,
+        "inner_radius_mm": {
+          "min": 2.634,
+          "mean": 2.67562,
+          "max": 2.74768
+        },
+        "outer_radius_mm": {
+          "min": 3.19601,
+          "mean": 3.19758,
+          "max": 3.20035
+        },
+        "opening_mm": {
+          "min": 0.45232,
+          "mean": 0.52196,
+          "max": 0.562
+        },
+        "min_centre_clearance_mm": 0.19601
+      },
+      "right": {
+        "samples": 600,
+        "inner_radius_mm": {
+          "min": 2.74702,
+          "mean": 2.74998,
+          "max": 2.75
+        },
+        "outer_radius_mm": {
+          "min": 3.2,
+          "mean": 3.2,
+          "max": 3.2
+        },
+        "opening_mm": {
+          "min": 0.45,
+          "mean": 0.45002,
+          "max": 0.45298
+        },
+        "min_centre_clearance_mm": 0.2
+      },
+      "top": {
+        "samples": 503,
+        "inner_radius_mm": {
+          "min": 2.634,
+          "mean": 2.67481,
+          "max": 2.74756
+        },
+        "outer_radius_mm": {
+          "min": 3.19601,
+          "mean": 3.19742,
+          "max": 3.20028
+        },
+        "opening_mm": {
+          "min": 0.45244,
+          "mean": 0.52262,
+          "max": 0.562
+        },
+        "min_centre_clearance_mm": 0.19601
+      },
+      "left": {
+        "samples": 600,
+        "inner_radius_mm": {
+          "min": 2.74728,
+          "mean": 2.74998,
+          "max": 2.75
+        },
+        "outer_radius_mm": {
+          "min": 3.2,
+          "mean": 3.2,
+          "max": 3.2
+        },
+        "opening_mm": {
+          "min": 0.45,
+          "mean": 0.45002,
+          "max": 0.45272
+        },
+        "min_centre_clearance_mm": 0.2
+      },
+      "bottom": {
+        "samples": 503,
+        "inner_radius_mm": {
+          "min": 2.64022,
+          "mean": 2.67643,
+          "max": 2.74768
+        },
+        "outer_radius_mm": {
+          "min": 3.19629,
+          "mean": 3.19773,
+          "max": 3.20035
+        },
+        "opening_mm": {
+          "min": 0.45232,
+          "mean": 0.52129,
+          "max": 0.55881
+        },
+        "min_centre_clearance_mm": 0.19629
+      }
+    },
+    "midline_extrusion_layers_1_to_4": {
+      "1": {
+        "positive_clearance_samples": 0,
+        "largest_clearance_mm": 0
+      },
+      "2": {
+        "positive_clearance_samples": 0,
+        "largest_clearance_mm": 0
+      },
+      "3": {
+        "positive_clearance_samples": 0,
+        "largest_clearance_mm": 0
+      },
+      "4": {
+        "positive_clearance_samples": 0,
+        "largest_clearance_mm": 0
+      }
+    },
+    "open_along_entire_midline": true,
+    "method": "Section normals to the nominal capsule. Uses commanded line widths, straight segments, arcs and endpoints. The midpoint line is open continuously by the sampled minimum clearance less half the maximum sampling pitch. Widths reflect the tapered inner mask on layer 5, not the CAD opening at the bottom of the optical cavity. No print, bead deformation or shrinkage measured.",
+    "physical_print": false
+  },
+  "latches": {
+    "02_lid": {
+      "sample_count": 20,
+      "same_as_r9": true,
+      "first_catch_layer": [
+        28
+      ],
+      "last_catch_layer": [
+        34
+      ],
+      "first_catch_overlap_mm": [
+        0.095
+      ],
+      "max_overlap_mm": [
+        0.395
+      ],
+      "lift_nominal_mm": [
+        0.0
+      ],
+      "lower_gap_mm": [
+        0.2
+      ]
+    },
+    "05_full_lid": {
+      "sample_count": 20,
+      "same_as_r9": true,
+      "first_catch_layer": [
+        28
+      ],
+      "last_catch_layer": [
+        34
+      ],
+      "first_catch_overlap_mm": [
+        0.095
+      ],
+      "max_overlap_mm": [
+        0.395
+      ],
+      "lift_nominal_mm": [
+        0.0
+      ],
+      "lower_gap_mm": [
+        0.2
+      ]
+    }
+  }
+}

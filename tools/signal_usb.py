@@ -16,6 +16,9 @@ PINS = {
 }
 COLORS = {"red": 0xff0000, "green": 0x00ff00, "blue": 0x0000ff, "white": 0xffffff,
           "amber": 0xff6800, "off": 0}
+STARTUP_COLOR_FIRMWARE = ("0.4.2", "0.4.3")
+PAIR_BUTTON_FIRMWARE = ("0.4.1",) + STARTUP_COLOR_FIRMWARE
+SUPPORTED_FIRMWARE = ("0.1.0", "0.2.0", "0.3.0", "0.3.1", "0.4.0") + PAIR_BUTTON_FIRMWARE
 
 
 def color(text):
@@ -59,7 +62,7 @@ def exchange(port, body, timeout=3):
             raise ValueError("Board rejected the request. Check the firmware, settings and pairing status.")
         if body["op"] == "info" and line.startswith(b"SIGNAL {"):
             obj = json.loads(line[7:])
-            if (isinstance(obj, dict) and obj.get("chip") in PINS and obj.get("firmware") in ("0.1.0","0.2.0","0.3.0","0.3.1","0.4.0","0.4.1")
+            if (isinstance(obj, dict) and obj.get("chip") in PINS and obj.get("firmware") in SUPPORTED_FIRMWARE
                     and ("provisioning" not in obj or type(obj["provisioning"]) is bool)
                     and all(type(obj.get(k)) is bool for k in ("paired","connected")) and type(obj.get("pin")) is int):
                 return obj
@@ -116,12 +119,14 @@ def main(argv=None):
         if args.command == "info":
             return
         if args.command == "join" and info["firmware"] != "0.1.0":
-            if info["firmware"] == "0.4.1" and not info.get("provisioning"):
-                print("After startup, an unpaired light pulses soft white. Hold the Pair button for 5 seconds and release it. Pairing opens for 3 minutes.")
+            if info["firmware"] in PAIR_BUTTON_FIRMWARE and not info.get("provisioning"):
+                if info["firmware"] in STARTUP_COLOR_FIRMWARE:
+                    print("The 60-second startup colors can be interrupted immediately.")
+                print("An unpaired light pulses soft white in standby. Hold the Pair button for 5 seconds and release it. Pairing opens for 3 minutes.")
             print("Use Add Device in LightSmart. Choose the nearby signal light and your development board.")
             if info["firmware"] == "0.2.0":
                 print("For firmware 0.2.0, press the Pair button when its LED flashes blue.")
-            elif info["firmware"] == "0.4.1":
+            elif info["firmware"] in PAIR_BUTTON_FIRMWARE:
                 print("Confirm the slowly pulsing blue light in the app, then choose Wi-Fi.")
             else:
                 print("Confirm the flashing blue LED in the app, then choose Wi-Fi.")

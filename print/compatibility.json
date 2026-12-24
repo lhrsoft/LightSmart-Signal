@@ -1,0 +1,11 @@
+{
+  "r10_stls_byte_identical": [
+    "01_base.stl",
+    "02_lid.stl",
+    "03_button.stl",
+    "04_keeper.stl"
+  ],
+  "step_differences_outside_window_mm3": 0.0,
+  "full_lid_intersections": 0,
+  "physical_test": false
+}

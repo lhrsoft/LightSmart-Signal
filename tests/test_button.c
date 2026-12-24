@@ -15,6 +15,27 @@ static bool release(signal_button_t *b, uint32_t t, int generation, bool lit) {
     return signal_tap(b,false,t+30,generation,lit);
 }
 
+static void test_short_toggle(void) {
+    signal_button_t b={0};
+    assert(!release(&b,0,0,false));
+    assert(signal_light_action(false,false,true,false)==SIGNAL_KEEP);
+    down(&b,100,1,true);
+    assert(signal_light_action(true,false,release(&b,220,1,true),false)==SIGNAL_HIDE);
+    down(&b,310,2,true);  /* A hidden alert still has a short-press action. */
+    assert(signal_light_action(false,true,release(&b,390,2,true),false)==SIGNAL_RECALL);
+    assert(signal_light_action(false,true,false,false)==SIGNAL_KEEP);
+    down(&b,520,3,true);
+    assert(signal_light_action(true,false,release(&b,620,3,true),true)==SIGNAL_EXPIRE);
+    down(&b,730,4,true);
+    assert(!release(&b,830,5,true)); /* A fresh alert supersedes a pending recall. */
+    down(&b,900,6,true);
+    assert(!release(&b,970,7,false)); /* Remote off cancels a pending recall. */
+    down(&b,1100,8,true);
+    assert(!signal_press(&b,true,6100,8,true) && b.held);
+    assert(!signal_press(&b,false,6120,8,true));
+    assert(signal_press(&b,false,6150,8,true)==SIGNAL_PRESS_LONG);
+}
+
 static void test_gpio(void) {
 #if CONFIG_IDF_TARGET_ESP32S3
     const int allowed[]={48,38,21,47,1,2,5,6,7,8,9,10,11,12,14,15,16,17,18};
@@ -101,7 +122,6 @@ static void test_pairing_start(void) {
         assert(frame==signal_pair_frame(PAIR_ARMED,t));
         assert(frame==signal_pair_frame(PAIR_CONFIRMED,t+2400));
         assert(frame==signal_pair_frame(PAIR_IDLE,2400-t));
-        assert(signal_pair_frame(PAIR_JOINED,t)==0);
     }
     assert(signal_pair_frame(PAIR_JOINING,249)==0x181000);
     assert(!signal_pair_frame(PAIR_JOINING,250));
@@ -115,6 +135,71 @@ static void test_pairing_start(void) {
     assert(signal_phone_confirm(&p,1,nonce,179950));
     assert(signal_may_join(&p,1,nonce,179999));
     assert(!signal_may_join(&p,1,nonce,180000));
+}
+
+static int component(uint32_t rgb,unsigned index) {
+    return (rgb>>(8*index))&255;
+}
+
+static void test_intro(void) {
+    assert(signal_intro_start(SIGNAL_WAIT,false,false)==INTRO_COLOR_TO_WAIT);
+    assert(signal_intro_start(SIGNAL_RECONNECT,false,false)==INTRO_COLOR);
+    assert(signal_intro_start(SIGNAL_PAIR,true,false)==INTRO_OFF);
+    assert(signal_intro_start(SIGNAL_PAIR,true,true)==INTRO_OFF);
+    assert(signal_intro_start(SIGNAL_WAIT,true,false)==INTRO_WAIT);
+    assert(signal_intro_start(SIGNAL_RECONNECT,true,false)==INTRO_OFF);
+    assert(signal_intro_start(SIGNAL_REGISTER,true,false)==INTRO_REGISTER);
+    assert(signal_intro_start(SIGNAL_RECONNECT,false,true)==INTRO_REGISTER);
+    assert(SIGNAL_INTRO_MS==60000 && SIGNAL_FADE_MS==10000);
+    /* Both power-on paths start immediately. Bound every PWM step and compare
+       the five cycles up to the point where the last one starts to fade. */
+    for (uint32_t t=0;t<60000;t++) {
+        uint32_t normal=signal_intro_frame(INTRO_COLOR,t);
+        uint32_t fresh=signal_intro_frame(INTRO_COLOR_TO_WAIT,t);
+        uint32_t next=signal_intro_frame(INTRO_COLOR,t+1);
+        uint32_t next_fresh=signal_intro_frame(INTRO_COLOR_TO_WAIT,t+1);
+        assert(normal && fresh && !signal_intro_frame(INTRO_OFF,t));
+        if (t<=50000) {
+            assert(normal==fresh && normal==signal_intro_frame(INTRO_COLOR,t%12000));
+            assert(normal!=signal_intro_frame(INTRO_COLOR,(t+2000)%12000));
+        }
+        for (unsigned c=0;c<3;c++) {
+            assert(component(normal,c)<=26 && component(fresh,c)<=26);
+            int a=component(next,c)-component(normal,c);
+            int b=component(next_fresh,c)-component(fresh,c);
+            assert(a>=-2 && a<=2 && b>=-2 && b<=2);
+        }
+    }
+    assert(signal_intro_frame(INTRO_COLOR,60000)==0);
+    assert(signal_intro_frame(INTRO_COLOR,UINT64_C(1)<<32)==0);
+    for (unsigned t=0;t<3200;t++) {
+        assert(signal_intro_frame(INTRO_COLOR_TO_WAIT,60000+t)==signal_wait_frame(t));
+        assert(signal_intro_frame(INTRO_WAIT,t)==signal_wait_frame(t));
+    }
+}
+
+static void test_registration(void) {
+    uint32_t mark=SIGNAL_REGISTER_BOOT;
+    assert(signal_start(false,&mark,true)==SIGNAL_RECONNECT && !mark);
+    mark=SIGNAL_REGISTER_BOOT;
+    assert(signal_start(true,&mark,false)==SIGNAL_WAIT && !mark);
+    mark=SIGNAL_REGISTER_BOOT;
+    assert(signal_start(true,&mark,true)==SIGNAL_REGISTER && !mark);
+    assert(signal_start(true,&mark,true)==SIGNAL_RECONNECT);
+    assert(signal_pair_frame(PAIR_JOINED,0)==0x001419);
+    assert(signal_pair_frame(PAIR_JOINED,1000)==0x000405);
+    assert(SIGNAL_JOIN_GRACE_MS==6000 && SIGNAL_REGISTRATION_MS==45000);
+    for (uint32_t t=0;t<45000;t++) {
+        uint32_t frame=signal_pair_frame(PAIR_JOINED,t);
+        assert(frame==signal_pair_frame(PAIR_JOINED,t%2000));
+        assert(frame==signal_pair_frame(PAIR_JOINED,2000-t%2000));
+        assert(component(frame,2)==0);
+        assert(component(frame,1)>=4 && component(frame,1)<=20);
+        assert(component(frame,0)>=5 && component(frame,0)<=25);
+        if (t>=6000) assert(signal_intro_frame(INTRO_REGISTER,t-6000)==frame);
+    }
+    assert(!signal_intro_frame(INTRO_REGISTER,39000));
+    assert(!signal_intro_frame(INTRO_REGISTER,UINT64_C(1)<<32));
 }
 
 static void test_pairing(void) {
@@ -217,7 +302,10 @@ int main(void) {
     test_gpio();
     test_color();
     test_long_press();
+    test_short_toggle();
     test_pairing_start();
+    test_intro();
+    test_registration();
     test_pairing();
     test_fields();
     signal_button_t b={0};
@@ -248,6 +336,6 @@ int main(void) {
             int output=signal_scale(value,value,limit);
             assert(output<=limit && ((output!=0)==(value!=0)));
         }
-    printf("%s BOOT GPIO%d, debounce, limits and pairing passed\n",SIGNAL_CHIP,SIGNAL_BUTTON_GPIO);
+    printf("%s BOOT GPIO%d, debounce, limits, power-on, pairing and registration passed\n",SIGNAL_CHIP,SIGNAL_BUTTON_GPIO);
     return 0;
 }

@@ -63,7 +63,7 @@ class TestBoard(TestCase):
         self.assertIsNone(usb.exchange(port,usb.preview("s3",48,255,3)))
         with self.assertRaises(ValueError):
             usb.exchange(port,{"op":"unknown"})
-        for version in ["0.1.0","0.3.0","0.3.1","0.4.0","0.4.1"]:
+        for version in ["0.1.0","0.3.0","0.3.1","0.4.0","0.4.1","0.4.2","0.4.3"]:
             reply["firmware"]=version
             port.read_until.side_effect=[b"SIGNAL "+json.dumps(reply).encode()+b"\r\n"]
             self.assertEqual(usb.identify(port),reply)
@@ -99,6 +99,14 @@ class TestBoard(TestCase):
         self.assertIn("press the Pair button",legacy)
 
     def test_pairing_window(self):
+        for version in ("0.4.1","0.4.2","0.4.3"):
+            output=self.run_serial_command("join",firmware=version,provisioning=False)
+            self.assertEqual("60-second startup" in output,version in ("0.4.2","0.4.3"))
+            self.assertIn("5 seconds and release",output)
+            active=self.run_serial_command("join",firmware=version,provisioning=True)
+            self.assertNotIn("Pair button",active)
+            self.assertNotIn("startup",active)
+            self.assertIn("slowly pulsing blue light",active)
         for paired in [True,False]:
             for active in [True,False]:
                 output=self.run_serial_command("info",paired=paired,provisioning=active)
