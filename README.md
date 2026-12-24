@@ -1,18 +1,45 @@
 # LightSmart Signal · 轻智能开放灯
 
-把闲置的 ESP32 开发板做成通用可编程提示灯。板上需要一颗可单独编程的 RGB LED。你可以让脚本、自动化流程或 AI 工具用不同颜色表示新消息、任务进度或待确认事项。**轻按圆键即可熄灭当前提醒，下一条消息仍会点亮。**
+**离开电脑，也能看见 AI 的工作状态。** 用轻智能 App 配好灯，就能让 Codex 的工作进度显示在桌上的一盏小灯上。Muse、Gemini 和其他 AI 工具也可以通过开放 API 接入。你无需自己开发 iPhone App。
 
-[固件下载](https://smart.c2345.com/developers/signal/#downloads) · [板型与使用说明](docs/README.md) · [白色 PETG 凸键外壳](hardware/PRINT.md) · [自定义颜色逻辑](firmware/main/user_light.h) · [Python 调用示例](examples/signal_light.py) · [Codex 状态灯插件](docs/hooks.md)
+**See what your AI is doing without watching a screen.** Pair the light in the LightSmart iPhone app. Use the Codex plugin, or connect Muse, Gemini or any workflow that can send authenticated HTTPS requests. No iOS development required.
 
-**LightSmart Signal** turns one addressable RGB LED into a status light for tasks, alerts and automations. [Download firmware](https://smart.c2345.com/en/developers/signal/#downloads) for a blank ESP32-S3, C3, C5 or C6 board with at least 4 MB of flash. Follow the included README and the [pairing guide](firmware/README.md). The R4 enclosure fits the dual USB-C S3 board only.
+[接入指南 / Quick start](https://smart.c2345.com/developers/signal/) · [Codex 插件](docs/hooks.md) · [固件与外壳 / Downloads](https://github.com/lhrsoft/LightSmart-Signal/releases/latest)
 
-![S3 R4](print/preview.png)
+[![Codex 正在等待运行测试的授权，旁边的开放灯亮起橙光。An amber light means Codex is waiting for approval.](docs/images/codex-approval.png)](https://smart.c2345.com/#signal-light)
+
+*联动示意图 · [查看动态演示](https://smart.c2345.com/#signal-light)*
+
+## 什么时候需要回到电脑前？
+
+用 Codex 写代码时，你可以去做别的事。灯变橙色时，再回来看看它需要你确认什么。
+
+| 🔵 蓝色 | 🟠 橙色 | 🟢 绿色 | 🔴 红色 |
+| --- | --- | --- | --- |
+| 正在处理 | 等你授权 | 本轮回复结束 | 你中断了本轮 |
+| Working | Waiting for approval | Reply finished | Interrupted |
+
+轻按灯上的圆键可以熄灭当前提醒，下一条状态仍会点亮。授权需要回到 Codex 操作。绿灯只表示回复结束，任务结果请在原工具中查看。
+
+## 选择你的接入方式
+
+- **使用 Codex**　[安装插件并启用 Hooks](docs/hooks.md)，灯色就会随本机 Codex 的状态自动变化。插件只发颜色，无需 OpenAI API Key。
+- **使用 Muse、Gemini 或其他工具**　让工具或它调用的自动化流程在状态变化时[发送一次 HTTPS 请求](https://smart.c2345.com/developers/signal/#direct)。例如报告生成后点亮绿灯。工具需要能触发事件、妥善保管密钥并主动发出请求。无需安装 Codex 插件。
+- **自己组装**　用一块带可编程全彩灯的 ESP32 开发板，配上[开源固件](firmware/README.md)和[可打印外壳](hardware/PRINT.md)。也可以[自定义灯光](firmware/main/user_light.h)。
+
+**iPhone 文字提醒（尚未开放）**　例如橙灯亮起时，轻智能还可以在 iPhone 上提示“请确认是否运行测试”。此功能需要新版服务和 App，并由你主动开启通知。目前已发布的插件只发送颜色。[查看文字提醒的接入条件](#颜色和文字提醒)
+
+*iPhone text alerts are not live yet. The published Codex plugin sends colors only.*
 
 ## 第一次做开放灯
+
+[Download firmware](https://smart.c2345.com/en/developers/signal/#downloads) for a blank ESP32-S3, C3, C5 or C6 board with an addressable RGB LED and at least 4 MB of flash. Follow the included README and the [pairing guide](firmware/README.md). The R4 enclosure fits the dual USB-C S3 board only.
 
 1. 查看[板型表](docs/README.md#板型核对)，确认板上有可寻址全彩灯和至少 4 MB Flash。如果已经装好固件，直接看下一节。
 2. 在[下载页](https://smart.c2345.com/developers/signal/#downloads)按芯片型号选择固件，核对 SHA-256，解压并按包内 `README.txt` 操作。完整镜像从 `0x0` 写入，会覆盖原分区和设置。**只能用于空白板，不要给已绑定的灯或窗帘灯控制器升级。**
 3. 先在手机上配对并验证灯色。使用双 Type-C 无排针 S3 N16R8 的用户可以按[打印说明](hardware/PRINT.md)制作外壳。首次打印选 `Full.3mf` 结尾的文件，含底座、上盖、按键和挡片。
+
+![S3 R4](print/preview.png)
 
 ## 通电后用手机添加
 
@@ -81,6 +108,12 @@ python examples/signal_light.py off
 支持模式的设备可使用[状态配色和灯效请求](docs/README.md#让程序发送提醒)。上述命令行示例和 0.1.0 插件保留旧版低亮行为。
 
 只发送 `kind=color`，RGB 分量范围 0–1，黑色表示关灯。接口收到请求时返回 queued，加 --wait 可等待 device_applied 软件回执。队列有效期与亮灯时长分别设置。设备约每 2 秒取一次事件，同一时刻只保留一条待处理指令。事件适合日常提醒，不要用于生命安全、门禁或可靠报警。
+
+## 颜色和文字提醒
+
+**当前请只发送颜色。** 当目标灯的 `api.signalMessageVersion` 为 1 时，才可在 `kind=color` 的请求里选填同级字段 `message`。它是一行 1–120 个字符的短提示，例如“报告已生成，可以查看了”。不填就只改变灯色。不要附带对话、口令或敏感信息，通知预览可能显示在锁屏上。
+
+手机和灯分别接收提醒。灯的 `device_applied` 回执只代表设备已执行指令。手机请另看 `channels.phonePush`，`not_enabled` 表示通知未启用，`accepted` 表示 Apple 已受理，不能证明手机已显示或用户已读。
 
 ## 可选示例 · Codex 插件
 
