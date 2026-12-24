@@ -1,0 +1,98 @@
+{
+  "button": {
+    "x": 5.44,
+    "y": 28.25,
+    "boot_rest_gap_mm": 0.4,
+    "nominal_switch_stroke_mm": 0.2,
+    "cap_diameter_mm": 8.8,
+    "guide_diameter_mm": 9.0,
+    "shoulder_diameter_mm": 9.6,
+    "post_diameter_mm": 5.5,
+    "post_length_mm": 3.45,
+    "height_mm": 6.8,
+    "nominal_projection_mm": 1.1,
+    "projection_on_contact_mm": 0.7,
+    "projection_at_stroke_mm": 0.5,
+    "max_projection_mm": 1.25,
+    "keeper_rst_clearance_mm": 0.65,
+    "force_measured": false
+  },
+  "size_mm": [
+    33.6,
+    68.8,
+    13.4
+  ],
+  "pcb_proxies": 13,
+  "hard_intersections": 0,
+  "rear_stop_gap": 0.3,
+  "usb_plug_envelope_mm": [
+    13.6,
+    7.8
+  ],
+  "revision": "S3-R4",
+  "base_revision": "S3-R3",
+  "orientation": {
+    "stops": 2,
+    "wings": 2,
+    "first_contact_count": 4,
+    "reverse_block_gap_mm": 4.8,
+    "r2_lid_reverse_stop_gap_mm": 3.4,
+    "pocket_outer_clearance_mm": 0.23,
+    "pocket_end_clearance_mm": 0.2,
+    "pocket_floor_clearance_mm": 0.3,
+    "wall_remaining_mm": 1.18,
+    "reversed_angles_checked": 15,
+    "physical_fit": false
+  },
+  "snap_interference_during_assembly_mm": 0.38,
+  "fit": {
+    "tabs": 0,
+    "flat_tail_start_y_mm": 58,
+    "guide_width_mm": 2.4,
+    "key_root_mm": [
+      3.58,
+      4.24
+    ],
+    "key_lead_mm": 0.55,
+    "key_socket_length_mm": 4.64,
+    "longitudinal_clearance_per_side_mm": 0.2,
+    "lateral_clearance_per_side_mm": 0.16,
+    "side_guides": 4,
+    "latches": 4,
+    "latch_length_mm": 6.8,
+    "rigid_lift_before_contact_mm": 0.19,
+    "snap_force_measured": false
+  },
+  "flat_window": true,
+  "inner_plane_area_mm2": 108.97,
+  "red_cover_mm": 6.4,
+  "window_mm": [
+    18.4,
+    6.4,
+    0.6
+  ],
+  "centre_mm": 0.6,
+  "window_area_mm2": 108.97,
+  "physical_fit": false,
+  "optics_tested": false,
+  "01_base": {
+    "triangles": 2652,
+    "volume_mm3": 7841.6,
+    "watertight": true
+  },
+  "02_lid": {
+    "triangles": 4770,
+    "volume_mm3": 6917.3,
+    "watertight": true
+  },
+  "03_button": {
+    "triangles": 2096,
+    "volume_mm3": 292.0,
+    "watertight": true
+  },
+  "04_keeper": {
+    "triangles": 312,
+    "volume_mm3": 132.8,
+    "watertight": true
+  }
+}

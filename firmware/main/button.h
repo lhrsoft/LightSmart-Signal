@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+#include <stdbool.h>
+#include <stdint.h>
+
+/* BOOT 低有效。只在启动后作为上拉输入读取，不改变芯片的启动/下载行为。 */
+#if CONFIG_IDF_TARGET_ESP32S3
+#define SIGNAL_BUTTON_GPIO 0
+#elif CONFIG_IDF_TARGET_ESP32C3 || CONFIG_IDF_TARGET_ESP32C6
+#define SIGNAL_BUTTON_GPIO 9
+#elif CONFIG_IDF_TARGET_ESP32C5
+#define SIGNAL_BUTTON_GPIO 28
+#else
+#error "Check the board BOOT pin"
+#endif
+
+typedef struct {
+    bool initialized, ready, raw, down, had_light;
+    uint32_t edge_at, pressed_at, pressed_generation;
+} signal_button_t;
+
+typedef enum { SIGNAL_PRESS_NONE, SIGNAL_PRESS_SHORT, SIGNAL_PRESS_LONG } signal_press_t;
+
+/* 上电先等稳定松开。仅在放开后触发一次，以免按住 BOOT 重启误入下载模式。 */
+static inline signal_press_t signal_press(signal_button_t *b, bool pressed, uint32_t now,
+                                          uint32_t generation, bool lit) {
+    if (!b->initialized || b->raw != pressed) {
+        b->initialized=true;
+        b->raw=pressed;
+        b->edge_at=now;
+        if (pressed && !b->down) {
+            b->pressed_generation=generation;
+            b->had_light=lit;
+        }
+        return SIGNAL_PRESS_NONE;
+    }
+    if ((uint32_t)(now-b->edge_at)<30) return SIGNAL_PRESS_NONE;
+    if (!b->ready) {
+        if (!pressed) b->ready=true;
+        return SIGNAL_PRESS_NONE;
+    }
+    if (b->down==pressed) return SIGNAL_PRESS_NONE;
+    b->down=pressed;
+    if (pressed) {
+        b->pressed_at=b->edge_at;
+        return SIGNAL_PRESS_NONE;
+    }
+    uint32_t duration=b->edge_at-b->pressed_at;
+    if (duration>=5000) return SIGNAL_PRESS_LONG;
+    if (duration<1200 && b->had_light && lit && b->pressed_generation==generation)
+        return SIGNAL_PRESS_SHORT;
+    return SIGNAL_PRESS_NONE;
+}
+
+static inline bool signal_tap(signal_button_t *b, bool pressed, uint32_t now,
+                              uint32_t generation, bool lit) {
+    return signal_press(b,pressed,now,generation,lit)==SIGNAL_PRESS_SHORT;
+}

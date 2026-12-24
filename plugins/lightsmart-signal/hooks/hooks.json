@@ -1,0 +1,64 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -I -c \"import os,runpy;runpy.run_path(os.environ['PLUGIN_ROOT'],run_name='__main__')\" --hook",
+            "async": true,
+            "timeout": 6
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -I -c \"import os,runpy;runpy.run_path(os.environ['PLUGIN_ROOT'],run_name='__main__')\" --hook",
+            "async": true,
+            "timeout": 6
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -I -c \"import os,runpy;runpy.run_path(os.environ['PLUGIN_ROOT'],run_name='__main__')\" --hook",
+            "async": true,
+            "timeout": 6
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -I -c \"import os,runpy;runpy.run_path(os.environ['PLUGIN_ROOT'],run_name='__main__')\" --hook",
+            "async": true,
+            "timeout": 6
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -I -c \"import os,runpy;runpy.run_path(os.environ['PLUGIN_ROOT'],run_name='__main__')\" --hook",
+            "async": true,
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}

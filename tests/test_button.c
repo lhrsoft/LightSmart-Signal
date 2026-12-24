@@ -1,0 +1,204 @@
+/* Host tests of the button, output limits and pairing state machine. */
+#include <assert.h>
+#include <stdio.h>
+#include "../firmware/main/protocol.h"
+#include "../firmware/main/button.h"
+#include "../firmware/main/pairing.h"
+
+static void down(signal_button_t *b, uint32_t t, int generation, bool lit) {
+    assert(!signal_tap(b,true,t,generation,lit));
+    assert(!signal_tap(b,true,t+30,generation,lit));
+}
+static bool release(signal_button_t *b, uint32_t t, int generation, bool lit) {
+    assert(!signal_tap(b,false,t,generation,lit));
+    assert(!signal_tap(b,false,t+20,generation,lit));
+    return signal_tap(b,false,t+30,generation,lit);
+}
+
+static void test_gpio(void) {
+#if CONFIG_IDF_TARGET_ESP32S3
+    const int allowed[]={48,38,21,47,1,2,5,6,7,8,9,10,11,12,14,15,16,17,18};
+#elif CONFIG_IDF_TARGET_ESP32C3
+    const int allowed[]={8,7,10,1,3,4,5,6};
+#elif CONFIG_IDF_TARGET_ESP32C6
+    const int allowed[]={8,2,3,10,11,18,19,20,21,22,23};
+#else
+    const int allowed[]={27,3,4};
+#endif
+    assert(allowed[0]==SIGNAL_DEFAULT_PIN);
+    for (int pin=-1; pin<=64; ++pin) {
+        bool valid=false;
+        for (size_t j=0; j<sizeof(allowed)/sizeof(*allowed); ++j)
+            if (allowed[j]==pin) valid=true;
+        assert(signal_pin(pin)==valid && signal_limits(pin,3,0)==valid);
+        signal_pair_t pair={.window_end=300000};
+        assert(signal_arm(&pair,1,"0123456789abcdef0123456789abcdef",pin,100)==valid);
+        if (valid) assert(pair.pin==pin);
+    }
+}
+
+static void test_color(void) {
+    const struct {uint32_t rgb; int cap; uint8_t grb[3];} examples[]={
+        {0xff3b30,3,{0,3,0}}, {0xff0000,3,{0,3,0}}, {0x00ff00,3,{3,0,0}},
+        {0x0000ff,3,{0,0,3}}, {0x000000,3,{0,0,0}}, {0xffffff,3,{3,3,3}},
+        {0x808080,3,{2,2,2}}, {0x010101,3,{1,1,1}}, {0xff0080,3,{0,3,1}},
+        {0xff0080,32,{0,32,7}}, {0x800040,32,{0,16,3}}, {0x010000,3,{0,1,0}},
+        {0x000001,1,{0,0,1}}, {0xfe0100,1,{0,1,0}}, {0x00ffff,32,{32,0,32}}
+    };
+    uint8_t out[3];
+    for (size_t i=0;i<sizeof(examples)/sizeof(*examples);++i) {
+        signal_grb(examples[i].rgb,examples[i].cap,out);
+        assert(!memcmp(out,examples[i].grb,3));
+    }
+}
+
+static void test_long_press(void) {
+    signal_button_t b={0};
+    down(&b,0,0,false);
+    assert(!release(&b,5100,0,false)); /* held at boot never arms */
+    down(&b,5500,0,false);
+    assert(!signal_press(&b,false,10499,0,false));
+    assert(!signal_press(&b,false,10529,0,false));
+    down(&b,11000,1,true);
+    assert(!signal_press(&b,true,16000,2,false)); /* wait for release */
+    assert(!signal_press(&b,false,16000,2,false));
+    assert(signal_press(&b,false,16030,2,false)==SIGNAL_PRESS_LONG);
+    assert(!signal_press(&b,false,16100,2,false));
+    down(&b,UINT32_MAX-3000u,2,false);
+    assert(!signal_press(&b,false,2010,2,false));
+    assert(signal_press(&b,false,2040,2,false)==SIGNAL_PRESS_LONG);
+}
+
+static void test_pairing(void) {
+    const char *a="0123456789abcdef0123456789abcdef";
+    const char *b="ba9876543210fedcba9876543210fedc";
+    int pin=SIGNAL_DEFAULT_PIN;
+    assert(signal_pin(pin));
+    assert(signal_ble_endpoint("proto-ver") && signal_ble_endpoint("prov-session"));
+    assert(signal_ble_endpoint("prov-scan") && signal_ble_endpoint("lightsmart"));
+    assert(!signal_ble_endpoint("prov-config") && !signal_ble_endpoint("prov-ctrl"));
+    assert(!signal_ble_endpoint("unknown"));
+    signal_pair_t p={.window_end=300000};
+    assert(!signal_confirm(&p,0));
+    assert(!signal_arm(&p,1,"123",pin,1));
+    assert(!signal_arm(&p,1,"0123456789ABCDEF0123456789abcdef",pin,1));
+    assert(!signal_arm(&p,1,a,SIGNAL_BUTTON_GPIO,1));
+    assert(signal_arm(&p,1,a,pin,100));
+    assert(!signal_may_join(&p,1,a,101));
+    signal_pair_t phone=p;
+    assert(!signal_phone_confirm(&phone,2,a,102));
+    assert(!signal_phone_confirm(&phone,1,b,103));
+    assert(signal_phone_confirm(&phone,1,a,104));
+    assert(signal_may_join(&phone,1,a,105));
+    assert(signal_phone_confirm(&phone,1,a,106) && phone.deadline==180104);
+    assert(!signal_phone_confirm(&phone,1,a,180104));
+    signal_disconnect(&phone);
+    assert(!signal_phone_confirm(&phone,1,a,107));
+    assert(signal_arm(&p,1,a,pin,1000) && p.deadline==60100 && p.generation==1);
+    assert(!signal_arm(&p,2,a,pin,2000));
+    assert(!signal_confirm(&p,60100));
+    assert(!signal_phone_confirm(&p,1,a,60100));
+    signal_disconnect(&p);
+    assert(!signal_confirm(&p,60200));
+    assert(signal_arm(&p,1,a,pin,60300));
+    signal_button_t key={0};
+    assert(!release(&key,60400,p.generation,true));
+    down(&key,60500,p.generation,true);
+    assert(signal_arm(&p,1,b,pin,60600));
+    assert(!release(&key,60700,p.generation,true)); /* arm changed while pressed */
+    assert(!signal_authorized(&p,1,a));
+    assert(signal_confirm(&p,60800));
+    assert(!signal_arm(&p,1,a,pin,60801));
+#if CONFIG_IDF_TARGET_ESP32S3 || CONFIG_IDF_TARGET_ESP32C3
+    signal_pair_t changed=p;
+    assert(signal_arm(&changed,1,a,pin==48?38:7,60801));
+    assert(!signal_may_join(&changed,1,b,60802));
+    assert(!signal_may_join(&changed,1,a,60802));
+    assert(signal_confirm(&changed,60803));
+    assert(signal_may_join(&changed,1,a,60804));
+#endif
+    assert(signal_may_join(&p,1,b,60801));
+    assert(!signal_may_join(&p,2,b,60801));
+    assert(!signal_may_join(&p,1,a,60801));
+    assert(!signal_may_join(&p,1,b,240800));
+    p.phase=PAIR_JOINING;
+    assert(!signal_may_join(&p,1,b,61000));
+    p.phase=PAIR_WIFI_ERROR;
+    assert(signal_may_join(&p,1,b,62000));
+    signal_disconnect(&p);
+    assert(!signal_may_join(&p,1,b,63000)); /* reused BLE connection handle */
+    assert(signal_arm(&p,1,a,pin,280000));
+    assert(signal_confirm(&p,281000));
+    assert(!signal_may_join(&p,1,a,300000));
+    p.phase=PAIR_QUEUED;
+    signal_disconnect(&p);
+    assert(p.phase==PAIR_QUEUED && !signal_authorized(&p,1,a));
+    assert(!signal_arm(&p,1,a,pin,300000));
+}
+
+static void test_fields(void) {
+    const char *ssid="家庭网络",*pw="testpass",*ticket="ABCD01234567";
+    assert(signal_network(ssid,pw,"cn",ticket,false,false));
+    assert(signal_network(ssid,pw,"us",ticket,false,false));
+    assert(!signal_network(ssid,pw,"uk",ticket,false,false));
+    assert(!signal_network("",pw,"cn",ticket,false,false));
+    assert(!signal_network("家庭网络家庭网络家庭网络",pw,"cn",ticket,false,false));
+    assert(!signal_network(ssid,"test","cn",ticket,false,false));
+    assert(!signal_network(ssid,"0123456789012345678901234567890123456789012345678901234567890123","us",ticket,false,false));
+    assert(!signal_network(ssid,pw,"cn","",false,false));
+    assert(!signal_network(ssid,pw,"cn","abcd01234567",false,false));
+    assert(!signal_network(ssid,pw,"cn","ABCD0123456Z",false,false));
+    assert(!signal_network(ssid,pw,"cn",ticket,true,false));
+    assert(!signal_network(ssid,pw,"cn","",true,true));
+    assert(signal_network(ssid,pw,"us","",true,true));
+    assert(signal_network(ssid,pw,"cn","",true,false));
+#define FLAT(s) signal_flat_json((const uint8_t *)(s),sizeof(s)-1)
+    assert(FLAT("{\"get\":\"identity\"}"));
+    assert(FLAT("{\"ssid\":\"\\\"[{\\\"\"}"));
+    assert(FLAT("{\"ssid\":\"\\\\u0000\"}"));
+    assert(!FLAT("{\"ssid\":\"\\u0000\"}"));
+    assert(!FLAT("{\"ssid\":\"\0\"}"));
+    assert(!FLAT("{\"set\":{\"a\":\"b\"}}"));
+    assert(!FLAT("{\"set\":[]}"));
+    assert(!FLAT("{\"ssid\":\"abc\\"));
+    assert(!signal_flat_json((const uint8_t *)"{}",513));
+#undef FLAT
+}
+
+int main(void) {
+    test_gpio();
+    test_color();
+    test_long_press();
+    test_pairing();
+    test_fields();
+    signal_button_t b={0};
+    down(&b,0,1,true);
+    assert(!release(&b,200,1,true)); /* held at reset */
+    assert(!signal_tap(&b,true,300,1,true));
+    assert(!release(&b,320,1,true)); /* bounce */
+    down(&b,400,1,true);
+    assert(!signal_tap(&b,false,471,1,true));
+    assert(!signal_tap(&b,true,481,1,true));
+    assert(release(&b,500,1,true));
+    assert(!signal_tap(&b,false,600,1,true));
+    down(&b,700,2,false);
+    assert(!release(&b,790,2,false)); /* already dark */
+    down(&b,900,3,true);
+    assert(!release(&b,1000,4,true)); /* a new alert arrived while held */
+    down(&b,1100,4,true);
+    assert(!release(&b,2300,4,true)); /* no long press command */
+    down(&b,2400,5,true);
+    assert(!release(&b,2600,5,false)); /* timeout */
+    down(&b,2800,6,true);
+    assert(release(&b,2930,6,true));
+    down(&b,UINT32_MAX-50,7,true);
+    assert(release(&b,60,7,true)); /* elapsed time across a tick wrap */
+    assert(!signal_pin(SIGNAL_BUTTON_GPIO));
+    for(int limit=1;limit<=32;++limit)
+        for(int value=0;value<=255;++value){
+            int output=signal_scale(value,value,limit);
+            assert(output<=limit && ((output!=0)==(value!=0)));
+        }
+    printf("%s BOOT GPIO%d, debounce, limits and pairing passed\n",SIGNAL_CHIP,SIGNAL_BUTTON_GPIO);
+    return 0;
+}

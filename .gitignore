@@ -1,0 +1,16 @@
+firmware/build*/
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/managed_components/
+*.bin
+*.elf
+*.map
+.env*
+.local/
+*.pem
+*.key
+*.p12
+*.p8
+__pycache__/
+.venv*/
+.DS_Store
