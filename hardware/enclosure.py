@@ -7,9 +7,14 @@ from zipfile import ZipFile, ZIP_DEFLATED
 import cadquery as cq
 import trimesh
 
-W, L, H = 33.6, 68.8, 13.4
-Y, SEAM = 31.8, 11.0
-PCB, TOP = 4.2, 5.2
+W, L, H = 33.6, 66.7, 13.4
+Y, SEAM = 32.85, 11.0
+PCB_THICKNESS, TOP = 1.50, 5.20
+PCB = TOP-PCB_THICKNESS  # preserve the switch and optics datum
+USB_X, USB_Z, USB_FACE = 5.70, TOP+1.60, -.50
+USB_W, USB_H = 24.0, 4.4
+SILL, BRIDGE = USB_Z-USB_H/2, USB_Z+USB_H/2
+PAD_STOP = 5.75
 X_LED, Y_LED = -5.14, 18.4
 R_LED = (3.35, 5.9, 8.45)
 FILM = .6  # one flat plane, three layers with the supplied 0.20 mm process
@@ -29,7 +34,7 @@ STOP_BACK = 62.05
 GUIDE_GAP, GUIDE_WIDTH = .16, 2.4
 LATCH_LENGTH = 6.8
 FRONT_GUIDE, REAR_GUIDE = 4.8, 51.5
-KEY_Z, KEY_Y, SOCKET_LENGTH = 6.2, 54.8, 4.64  # Keep the R3 base unchanged.
+KEY_Z, KEY_Y, SOCKET_LENGTH = 6.2, 54.8, 4.64
 KEY_OUTER, KEY_DX, KEY_DY = 15.39, .23, .20
 KEY_LENGTH, LEAD = SOCKET_LENGTH-2*KEY_DY, .55
 STOP_TOP = SEAM
@@ -44,12 +49,12 @@ def block(w, d, h, x, y, z, r=0):
 
 def board():
     parts = {
-        "pcb":block(27.94,57.15,1,0,57.15/2,PCB),
+        "pcb":block(27.94,57.15,PCB_THICKNESS,0,57.15/2,PCB),
         "antenna":block(18,6.24,.9,0,60.27,TOP),
         "shield":block(18,19.35,3.1,0,47.475,TOP),
         "rgb":block(5,5,1.6,X_LED,Y_LED,TOP),
     }
-    for i,x in enumerate((-5.7,5.7)):
+    for i,x in enumerate((-USB_X,USB_X)):
         parts[f"usb{i}"]=block(8.8,7.5,3.2,x,3.25,TOP)
     for i,y in enumerate((BY,33.49)):
         parts[f"key{i}"]=block(4.8,3.8,2.1,BX,y,TOP)
@@ -67,9 +72,9 @@ def latch(side,y):
             .polyline([(side*x,z) for x,z in outline]).close().extrude(LATCH_LENGTH))
 
 
-def guide(side,y,legacy=False):
-    z=KEY_Z if y==FRONT_GUIDE and not legacy else 7.6
-    width=1.65 if legacy else GUIDE_WIDTH
+def guide(side,y):
+    z=KEY_Z if y==FRONT_GUIDE else 7.6
+    width=GUIDE_WIDTH
     return (block(width,6,SEAM-z+.1,side*(WALL_X-GUIDE_GAP-width/2),y,z)
             .faces("<Z").edges().chamfer(.35))
 
@@ -94,11 +99,20 @@ def stop(side):
     return block(4.8,4.6,STOP_TOP-1.55,side*12,STOP_BACK-2.3,1.55)
 
 
+def nose_split(offset=0):
+    # Carry the top edge around both corners, returning to the long seam on
+    # the sides. The short ramps allow the full fore/aft play of the keys.
+    return span(-W,W,[(-2,BRIDGE),(3.2+offset,BRIDGE),(8.2+offset,SEAM),
+                      (8.2+offset,H+1),(-2,H+1)])
+
+
 def base():
     tray=block(W,L,SEAM,0,Y,0,3.4).faces("<Z").edges().chamfer(.6)
-    tray=tray.cut(block(28.74,64.6,11,0,31.95,1.6,1))
-    # Broad open notch: the roof is printed on the other part. No bridge over USB.
-    tray=tray.cut(block(25.8,5,12,0,-2.5,2.6))
+    tray=tray.cut(block(28.74,63,11,0,32.75,1.6,.8))
+    # The PCB can drop in vertically. A full-depth rail below the board carries
+    # the thin front lip. The upper edge of the single slot prints on the lid.
+    tray=tray.cut(block(28.74,3,10,0,1.42,PCB-.20))
+    tray=tray.cut(block(USB_W,4,10,0,.5,SILL)).cut(nose_split(.25))
     for side in (-1,1):
         for y in STATIONS:
             tray=tray.union(block(2.4,8,PCB-1.55,side*13.35,y,1.55))
@@ -161,20 +175,37 @@ def button_guide(lid):
     return lid.cut(cq.Workplane().newObject([bevel]))
 
 
-def cover(legacy=False):
+# Match the LightSmart curtain controller B cover, using the PCB as datum.
+ENGRAVING = .8
+LABELS = (('LightSmart',4.0,0,5.0),('PAIR',3.8,BX-2,BY+10),('HOLD',3.2,BX-2,BY+14))
+
+
+def lettering():
+    for label,size,x,y in LABELS:
+        glyphs=cq.Workplane('XY').text(label,size,ENGRAVING+.1,font='Arial',kind='bold',combine=False)
+        yield glyphs.translate((x,y,H-ENGRAVING))
+
+
+def cover():
     lid=block(W,L,H-SEAM,0,Y,SEAM,3.4).faces(">Z").edges().chamfer(.6)
+    nose=block(W,L,SEAM-BRIDGE+.1,0,Y,BRIDGE,3.4).intersect(nose_split())
+    nose=nose.cut(block(28.74,10,4,0,6.45,BRIDGE-.1))
+    lid=lid.union(nose)
+    # Back the logo above the plugs. Block the line of sight to the power LED
+    # inside the enclosure without introducing a partition between the sockets.
+    lid=lid.union(block(22.8,6.25,1.65,0,4.48,SEAM-1.55,.7))
+    lid=lid.union(block(12.2,1.6,5.25,4.85,12.4,5.85,.35))
     for side in (-1,1):
-        if legacy:
-            # R2 reference only, for the older lid compatibility check below.
-            lid=lid.union(block(3,1.8,SEAM-3.1+.1,side*11.8,63.15,3.1)
-                          .faces("<Z").edges().chamfer(.30))
         for y in (FRONT_GUIDE,REAR_GUIDE):
-            lid=lid.union(guide(side,y,legacy))
-        if not legacy:
-            lid=lid.union(wing(side))
+            lid=lid.union(guide(side,y))
+        lid=lid.union(wing(side))
         for y in STATIONS:
-            lid=lid.union(block(1.6,9,SEAM-5.45+.1,side*(LIP-.8),y,5.45))
+            lid=lid.union(block(1.6,9,SEAM-PAD_STOP+.1,side*(LIP-.8),y,PAD_STOP))
             lid=lid.union(latch(side,y))
+        # Light traps inside the joint. Leave both the sliding keeper and the
+        # four cantilevers unobstructed.
+        for y0,y1 in [(7.65,11.24),(20.72,34.24 if side<0 else 22.4),(43.75,48.8)]:
+            lid=lid.union(block(1.15,y1-y0,1.9,side*13.44,(y0+y1)/2,SEAM-1.8))
     # Opaque footprint and separator; respect the keys and both USB shells.
     lid=lid.union(block(12.3,10.6,4.1,4.85,17.55,7,.8))
     # Baffle between the power LED and the button pocket.
@@ -185,7 +216,10 @@ def cover(legacy=False):
     # exterior on the bed the flat three-layer lens and straight walls need no bridge.
     chamber=cq.Solid.extrudeLinear(slot_wire(6.4,18.4,H-FILM),[],cq.Vector(0,0,-H))
     lid=lid.cut(chamber)
-    return button_guide(lid)
+    lid=button_guide(lid)
+    for label in lettering():
+        lid=lid.cut(label)
+    return lid
 
 
 def is_clear(a,b):
@@ -197,10 +231,6 @@ def reverse(p):
 
 
 def check_orientation(tray,lid,key,slide,ref):
-    # R2's front guides also hit the taller stops. Its other end has no wings.
-    old=cover(legacy=True)
-    for dx,dy in [(0,0),(-.15,-.18),(-.15,.18),(.15,-.18),(.15,.18)]:
-        assert is_clear(old.translate((dx,dy,0)),tray)
     for side in (-1,1):
         assert is_clear(wing(side).translate((side*(KEY_DX-.01),0,0)),tray)
         assert not is_clear(wing(side).translate((side*(KEY_DX+.01),0,0)),tray)
@@ -215,22 +245,17 @@ def check_orientation(tray,lid,key,slide,ref):
     assert is_clear(inv_lid.translate((0,0,SEAM-KEY_Z+.01)),tray)
     first=inv_lid.translate((0,0,SEAM-KEY_Z-.01)).intersect(tray).solids().vals()
     assert len(first)==4 and sum(s.Center().y<Y for s in first)==2
-    for legacy in (False,True):
-        gap=SEAM-(7.6 if legacy else KEY_Z)
-        for side in (-1,1):
-            pairs=[(reverse(guide(-side,FRONT_GUIDE,legacy)),stop(side))]
-            if not legacy:
-                pairs.append((reverse(wing(-side)),tray))
-            for feature,obstacle in pairs:
-                assert is_clear(feature.translate((0,0,gap+.01)),obstacle)
-                for dx in (-.30,0,.30):
-                    for dy in (-1,0,1):
-                        assert not is_clear(feature.translate((dx,dy,gap-.01)),obstacle)
-        # Test the complete reversed assembly against the PCB at the stop height.
-        for p in (old if legacy else lid,key,slide):
-            inv=reverse(p).translate((0,0,gap))
-            for name,q in ref.items():
-                assert is_clear(inv,q),("reverse",name)
+    gap=SEAM-KEY_Z
+    for side in (-1,1):
+        for feature,obstacle in [(reverse(guide(-side,FRONT_GUIDE)),stop(side)),(reverse(wing(-side)),tray)]:
+            assert is_clear(feature.translate((0,0,gap+.01)),obstacle)
+            for dx in (-.30,0,.30):
+                for dy in (-1,0,1):
+                    assert not is_clear(feature.translate((dx,dy,gap-.01)),obstacle)
+    for p in (lid,key,slide):
+        inv=reverse(p).translate((0,0,gap))
+        for name,q in ref.items():
+            assert is_clear(inv,q),("reverse",name)
     # Tilt the cover about its centre. At 0.15 mm past the lowest key's nominal
     # contact the empty tray must block it while all electronics remain clear.
     assembly=cq.Compound.makeCompound([reverse(p).val() for p in (lid,key,slide)])
@@ -251,7 +276,6 @@ def check_orientation(tray,lid,key,slide,ref):
             count+=1
     return dict(stops=2,wings=2,first_contact_count=len(first),
                 reverse_block_gap_mm=round(SEAM-KEY_Z,2),
-                r2_lid_reverse_stop_gap_mm=round(SEAM-7.6,2),
                 pocket_outer_clearance_mm=KEY_DX,pocket_end_clearance_mm=KEY_DY,
                 pocket_floor_clearance_mm=.3,wall_remaining_mm=round(W/2-KEY_OUTER-KEY_DX,2),
                 reversed_angles_checked=count,physical_fit=False)
@@ -271,9 +295,31 @@ def check(tray,lid,key,slide):
         below=block(b.xlen,b.ylen,b.zmax,b.center.x,b.center.y,0)
         assert is_clear(tray,above),("tray",name)
         assert all(is_clear(p,below) for p in (lid,key,slide)),("lid assembly",name)
-    for x in (-5.7,5.7):
+    assert abs(Y-L/2-USB_FACE)<1e-6
+    for x in (-USB_X,USB_X):
+        # A rectangular envelope checks lateral and vertical margins.
+        shell=block(8.8,7.5,3.2,x,3.25,TOP)
+        for dx in (-.25,.25):
+            for dz in (-.3,.3):
+                fit=shell.translate((dx,0,dz))
+                assert is_clear(tray,fit) and is_clear(lid,fit)
+
         plug=block(13.6,12,7.8,x,-6.5,2.9)
         assert is_clear(tray,plug) and is_clear(lid,plug)
+    for x in (-11.25,0,11.25):
+        for part,z0,z1 in [(tray,1,SILL),(lid,BRIDGE,SEAM)]:
+            web=block(.6,.38,z1-z0,x,USB_FACE+.20,z0)
+            assert web.cut(part).val().Volume()<1e-6
+    free=block(USB_W-.02,2,USB_H-.02,0,.49,SILL+.01)
+    assert is_clear(tray,free) and is_clear(lid,free)
+    # No vertical split or slots on the front, including above the two jambs.
+    fascia=block(26.7,.38,SEAM-BRIDGE,0,USB_FACE+.20,BRIDGE)
+    assert fascia.cut(lid).val().Volume()<1e-6
+    assert abs(PCB+1.5-TOP)<1e-6
+    for name,p in ref.items():
+        if name.startswith('pad'):
+            assert is_clear(lid,p.translate((0,0,.49)))
+            assert not is_clear(lid,p.translate((0,0,.51)))
     def depth(x,y):
         chunks=lid.intersect(block(.2,.2,H,x,y,0)).solids().vals()
         return round(max(chunks,key=lambda s:s.BoundingBox().zmax).Volume()/.04,3)
@@ -293,7 +339,7 @@ def check(tray,lid,key,slide):
     # Rigid fit checks, distinct from the elastic snap-in and real print tolerances.
     # Both former tab positions and the strip across the antenna are entirely flat.
     assert is_clear(lid,block(W,10,SEAM,0,63,0))
-    # Check the full lid's travel in the R3 sockets, including the entry ramps.
+    # Check the full lid's travel in the R5 sockets, including the entry ramps.
     for d in (-1,1):
         assert is_clear(lid.translate((0,d*(KEY_DY-.01),0)),tray)
         assert not is_clear(lid.translate((0,d*(KEY_DY+.01),0)),tray)
@@ -313,7 +359,7 @@ def check(tray,lid,key,slide):
     # Nominal axial travel: 0.40 free + 0.20 assumed switch stroke.
     gap=round(TIP-ref['key0'].val().BoundingBox().zmax,3)
     # Vertical insertion of the loose key, then lateral insertion of the fork.
-    assert gap==.4 and depth(BX,BY+9)==2.4 and depth(BX,22.45)==6.9
+    assert gap==.4 and depth(BX,BY+17)==2.4 and depth(BX,22.45)==6.9
     assert is_clear(lid,cylinder(BORE_R,0,H+1))
     for offset in (0,1,3,5,8,12):
         assert is_clear(lid,key.translate((0,0,-offset)))
@@ -342,8 +388,12 @@ def check(tray,lid,key,slide):
             shifted=key.translate((dx,dy,-.6))
             assert not is_clear(shifted,block(2.2,1.8,.3,BX,BY,TOP+1.8))
             assert all(is_clear(shifted,p) for k,p in ref.items() if k!="key0")
-    # No exterior slots or recessed marks on the old tongue's footprint.
+    # Verify the openings stop exactly 0.8 mm below the face.
     face=block(11,22,1.39,BX,BY+5.5,H-1.39).cut(cylinder(BORE_R+.16,0,H+1))
+    for glyphs in lettering():
+        face=face.cut(glyphs)
+        assert is_clear(lid,glyphs)
+        assert not is_clear(lid,glyphs.translate((0,0,-.02)))
     assert face.cut(lid).val().Volume()<1e-6
     proud=round(KEY_TOP-H,3)
     assert proud==1.1 and round(proud-gap-.2,3)==.5
@@ -355,7 +405,11 @@ def check(tray,lid,key,slide):
                 keeper_rst_clearance_mm=round(LOW-TOP-2.1,3),force_measured=False),
                 size_mm=[W,L,H],pcb_proxies=len(ref),hard_intersections=0,
                 rear_stop_gap=.30,usb_plug_envelope_mm=[13.6,7.8],
-                revision="S3-R4",base_revision="S3-R3",orientation=check_orientation(tray,lid,key,slide,ref),
+                pcb_thickness_mm=PCB_THICKNESS,underside_clearance_mm=round(PCB-1.6,2),
+                pad_clearance_mm=round(PAD_STOP-TOP-.05,2),labels=LABELS,engraving_mm=ENGRAVING,
+                port_centres_x_mm=[-USB_X,USB_X],port_centre_z_mm=round(USB_Z,2),opening_mm=[USB_W,USB_H],
+                usb_setback_mm=0,front_lip_mm=.42,shared_slot=True,continuous_front_edge=True,
+                revision="S3-R5",base_revision="S3-R5",orientation=check_orientation(tray,lid,key,slide,ref),
                 snap_interference_during_assembly_mm=round(LIP+BUMP-WALL_X,2),
                 fit=dict(tabs=0,flat_tail_start_y_mm=58,guide_width_mm=GUIDE_WIDTH,
                          key_root_mm=[round(KEY_OUTER-WALL_X+GUIDE_GAP+GUIDE_WIDTH,2),round(KEY_LENGTH,2)],
@@ -390,6 +444,11 @@ def plate(path,objects):
         ET.SubElement(build,'item',objectid=str(i),transform=f'1 0 0 0 1 0 0 0 1 {x} {y} 0')
         cfg=ET.SubElement(settings,'object',id=str(i))
         ET.SubElement(cfg,'metadata',key='name',value=name)
+        if name=='01_base':
+            # Retain the edge in front of the PCB below the shared opening.
+            ET.SubElement(cfg,'metadata',key='detect_thin_wall',value='1')
+            ET.SubElement(cfg,'metadata',key='bottom_shell_layers',value='8')
+            ET.SubElement(cfg,'metadata',key='bottom_shell_thickness',value='1.6')
         # Solid white PETG at the light shield and through the cap and post.
         if name in ('02_lid','03_button'):
             ET.SubElement(cfg,'metadata',key='bottom_shell_layers',value='35')
@@ -453,9 +512,8 @@ def export(folder):
         assert m.is_volume and single_body(m) and abs(m.bounds[0,2])<1e-5
         assert abs(p.val().Volume()/m.volume-1)<.001
         rep[name]=dict(triangles=len(m.faces),volume_mm3=round(m.volume,1),watertight=m.is_watertight)
-    plate(folder/'LightSmart_Signal_S3_R4_Full.3mf',meshes)
-    plate(folder/'LightSmart_Signal_S3_R4_Shell.3mf',{n:meshes[n] for n in ('01_base','02_lid')})
-    plate(folder/'LightSmart_Signal_S3_R4_Lid.3mf',{'02_lid':meshes['02_lid']})
+    plate(folder/'LightSmart_Signal_S3_R5_Full.3mf',meshes)
+    plate(folder/'LightSmart_Signal_S3_R5_Shell.3mf',{n:meshes[n] for n in ('01_base','02_lid')})
     (folder/'inspection.json').write_text(json.dumps(rep,indent=2)+'\n',encoding='utf-8')
     print(rep)
 

@@ -59,7 +59,8 @@ def exchange(port, body, timeout=3):
             raise ValueError("Board rejected the request. Check the firmware, settings and pairing status.")
         if body["op"] == "info" and line.startswith(b"SIGNAL {"):
             obj = json.loads(line[7:])
-            if (isinstance(obj, dict) and obj.get("chip") in PINS and obj.get("firmware") in ("0.1.0","0.2.0","0.3.0","0.3.1","0.4.0")
+            if (isinstance(obj, dict) and obj.get("chip") in PINS and obj.get("firmware") in ("0.1.0","0.2.0","0.3.0","0.3.1","0.4.0","0.4.1")
+                    and ("provisioning" not in obj or type(obj["provisioning"]) is bool)
                     and all(type(obj.get(k)) is bool for k in ("paired","connected")) and type(obj.get("pin")) is int):
                 return obj
             raise ValueError("Unexpected signal firmware.")
@@ -110,12 +111,18 @@ def main(argv=None):
         print("ESP32-"+chip.upper(), info["firmware"], "paired:", info["paired"],
               "connected:", info["connected"], "GPIO:", info["pin"] or "unset", "on:", info.get("on", "unknown"),
               "region:", info.get("region") or "unknown")
+        if "provisioning" in info:
+            print("provisioning:", info["provisioning"])
         if args.command == "info":
             return
         if args.command == "join" and info["firmware"] != "0.1.0":
+            if info["firmware"] == "0.4.1" and not info.get("provisioning"):
+                print("After startup, an unpaired light pulses soft white. Hold the Pair button for 5 seconds and release it. Pairing opens for 3 minutes.")
             print("Use Add Device in LightSmart. Choose the nearby signal light and your development board.")
             if info["firmware"] == "0.2.0":
-                print("For firmware 0.2.0, press the board button when its LED flashes blue.")
+                print("For firmware 0.2.0, press the Pair button when its LED flashes blue.")
+            elif info["firmware"] == "0.4.1":
+                print("Confirm the slowly pulsing blue light in the app, then choose Wi-Fi.")
             else:
                 print("Confirm the flashing blue LED in the app, then choose Wi-Fi.")
             return
@@ -128,7 +135,7 @@ def main(argv=None):
             raise ValueError("Already paired. Unbind in the app before clearing local settings.")
         if args.command == "preview":
             exchange(port, preview(chip, args.pin, color(args.color), args.limit))
-            print("Preview accepted. Auto-off in 60 seconds. Confirm the LED visually.")
+            print("Preview accepted. Preview ends in 60 seconds. Confirm the LED visually.")
             return
         if not sys.stdin.isatty():
             raise ValueError("Use an interactive terminal for setup.")

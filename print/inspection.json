@@ -19,7 +19,7 @@
   },
   "size_mm": [
     33.6,
-    68.8,
+    66.7,
     13.4
   ],
   "pcb_proxies": 13,
@@ -29,14 +29,50 @@
     13.6,
     7.8
   ],
-  "revision": "S3-R4",
-  "base_revision": "S3-R3",
+  "pcb_thickness_mm": 1.5,
+  "underside_clearance_mm": 2.1,
+  "pad_clearance_mm": 0.5,
+  "labels": [
+    [
+      "LightSmart",
+      4.0,
+      0,
+      5.0
+    ],
+    [
+      "PAIR",
+      3.8,
+      3.4400000000000004,
+      38.25
+    ],
+    [
+      "HOLD",
+      3.2,
+      3.4400000000000004,
+      42.25
+    ]
+  ],
+  "engraving_mm": 0.8,
+  "port_centres_x_mm": [
+    -5.7,
+    5.7
+  ],
+  "port_centre_z_mm": 6.8,
+  "opening_mm": [
+    24.0,
+    4.4
+  ],
+  "usb_setback_mm": 0,
+  "front_lip_mm": 0.42,
+  "shared_slot": true,
+  "continuous_front_edge": true,
+  "revision": "S3-R5",
+  "base_revision": "S3-R5",
   "orientation": {
     "stops": 2,
     "wings": 2,
     "first_contact_count": 4,
     "reverse_block_gap_mm": 4.8,
-    "r2_lid_reverse_stop_gap_mm": 3.4,
     "pocket_outer_clearance_mm": 0.23,
     "pocket_end_clearance_mm": 0.2,
     "pocket_floor_clearance_mm": 0.3,
@@ -76,13 +112,13 @@
   "physical_fit": false,
   "optics_tested": false,
   "01_base": {
-    "triangles": 2652,
-    "volume_mm3": 7841.6,
+    "triangles": 2676,
+    "volume_mm3": 7537.6,
     "watertight": true
   },
   "02_lid": {
-    "triangles": 4770,
-    "volume_mm3": 6917.3,
+    "triangles": 29946,
+    "volume_mm3": 7190.9,
     "watertight": true
   },
   "03_button": {

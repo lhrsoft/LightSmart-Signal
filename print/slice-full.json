@@ -1,6 +1,6 @@
 {
-  "part": "LightSmart_Signal_S3_R4_Full.3mf",
-  "plate_sha256": "b6df678fe4e511d4399cb18e2484c5aaba3a22042b91c4493f4be1c6fcadfe28",
+  "part": "LightSmart_Signal_S3_R5_Full.3mf",
+  "plate_sha256": "7cef538869eb1bfb6bfe60db839843041ed857f56efe58992c4097277792fb40",
   "bambu_studio": "2.8.3.66",
   "printer": "P1S, offline geometric slice only",
   "filament": "Generic PETG",
@@ -10,8 +10,8 @@
   "support": false,
   "warnings": 0,
   "plate_layers": 55,
-  "weight_g_estimate": 18.2,
-  "plate_triangles": 9830,
+  "weight_g_estimate": 18.18,
+  "plate_triangles": 35030,
   "window_flat_area_mm2": 108.9591,
   "window_offset_samples_mm": [
     [
@@ -159,6 +159,29 @@
     36,
     36
   ],
+  "front_bezel_layers": [
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22,
+    22
+  ],
+  "continuous_edge_layers": [
+    22,
+    22
+  ],
+  "usb_upper_layers": [
+    22,
+    22
+  ],
   "separate_key_layers": 34,
   "keeper_back_layers": 8,
   "keeper_opening_layers": 0,
@@ -182,6 +205,29 @@
     55,
     55
   ],
-  "sample_method": "R4. Line and arc extrusion width coverage from layer 1, including 18 samples at deleted pegs, wide keys and guides, plus R3 base where present. No supports in G-code.",
+  "front_web_layers": [
+    21,
+    21,
+    21,
+    21,
+    21,
+    21,
+    21,
+    21,
+    21,
+    21,
+    21,
+    21,
+    21
+  ],
+  "usb_end_layers": [
+    43,
+    43
+  ],
+  "usb_lower_layers": [
+    21,
+    21
+  ],
+  "sample_method": "R5. Line and arc extrusion width coverage from layer 1, including 18 samples at deleted pegs, wide keys and guides, plus two ports in a shared aperture and the front lip. No supports in G-code.",
   "physical_print": false
 }

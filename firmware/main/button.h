@@ -2,6 +2,7 @@
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
+#include "pair_status.h"
 
 /* BOOT 低有效。只在启动后作为上拉输入读取，不改变芯片的启动/下载行为。 */
 #if CONFIG_IDF_TARGET_ESP32S3
@@ -15,7 +16,7 @@
 #endif
 
 typedef struct {
-    bool initialized, ready, raw, down, had_light;
+    bool initialized, ready, raw, down, had_light, held;
     uint32_t edge_at, pressed_at, pressed_generation;
 } signal_button_t;
 
@@ -39,14 +40,19 @@ static inline signal_press_t signal_press(signal_button_t *b, bool pressed, uint
         if (!pressed) b->ready=true;
         return SIGNAL_PRESS_NONE;
     }
-    if (b->down==pressed) return SIGNAL_PRESS_NONE;
+    if (b->down==pressed) {
+        if (pressed && now-b->pressed_at>=SIGNAL_PAIR_HOLD_MS) b->held=true;
+        return SIGNAL_PRESS_NONE;
+    }
     b->down=pressed;
     if (pressed) {
         b->pressed_at=b->edge_at;
         return SIGNAL_PRESS_NONE;
     }
     uint32_t duration=b->edge_at-b->pressed_at;
-    if (duration>=5000) return SIGNAL_PRESS_LONG;
+    bool pair=b->held || duration>=SIGNAL_PAIR_HOLD_MS;
+    b->held=false;
+    if (pair) return SIGNAL_PRESS_LONG;
     if (duration<1200 && b->had_light && lit && b->pressed_generation==generation)
         return SIGNAL_PRESS_SHORT;
     return SIGNAL_PRESS_NONE;

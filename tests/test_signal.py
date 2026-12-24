@@ -63,26 +63,56 @@ class TestBoard(TestCase):
         self.assertIsNone(usb.exchange(port,usb.preview("s3",48,255,3)))
         with self.assertRaises(ValueError):
             usb.exchange(port,{"op":"unknown"})
-        for version in ["0.1.0","0.3.0","0.3.1","0.4.0"]:
+        for version in ["0.1.0","0.3.0","0.3.1","0.4.0","0.4.1"]:
             reply["firmware"]=version
             port.read_until.side_effect=[b"SIGNAL "+json.dumps(reply).encode()+b"\r\n"]
             self.assertEqual(usb.identify(port),reply)
+        reply["provisioning"]="false"
+        port.read_until.side_effect=[b"SIGNAL "+json.dumps(reply).encode()+b"\r\n"]
+        with self.assertRaises(ValueError):
+            usb.identify(port)
 
-    def test_bluetooth_firmware_does_not_send_usb_credentials(self):
+    def run_serial_command(self, command, **fields):
         serial=mock.MagicMock()
         port=serial.Serial.return_value.__enter__.return_value
-        info={"chip":"s3","firmware":"0.4.0","paired":False,"connected":False,"pin":0}
+        info={"chip":"s3","firmware":"0.4.1","paired":False,"connected":False,"pin":0}
+        info.update(fields)
         port.read_until.side_effect=[b"SIGNAL "+json.dumps(info).encode()+b"\r\n"]
         with mock.patch.dict(sys.modules,{"serial":serial,"serial.tools":serial.tools}), \
                 mock.patch.object(usb.getpass,"getpass") as password, \
                 mock.patch("builtins.input") as prompt,contextlib.redirect_stdout(io.StringIO()) as output:
-            usb.main(["--port","mock","join"])
-        self.assertIn("Add Device",output.getvalue())
-        self.assertIn("in the app",output.getvalue())
-        self.assertNotIn("press",output.getvalue())
+            usb.main(["--port","mock",command])
         prompt.assert_not_called()
         password.assert_not_called()
         port.write.assert_called_once_with(b'{"op":"info"}\n')
+        return output.getvalue()
+
+    def test_bluetooth_firmware_does_not_send_usb_credentials(self):
+        for version in ["0.3.0","0.3.1","0.4.0"]:
+            output=self.run_serial_command("join",firmware=version)
+            self.assertIn("Add Device",output)
+            self.assertIn("in the app",output)
+            self.assertNotIn("press",output)
+            self.assertNotIn("Pair button",output)
+            self.assertNotIn("provisioning:",output)
+        legacy=self.run_serial_command("join",firmware="0.2.0")
+        self.assertIn("press the Pair button",legacy)
+
+    def test_pairing_window(self):
+        for paired in [True,False]:
+            for active in [True,False]:
+                output=self.run_serial_command("info",paired=paired,provisioning=active)
+                self.assertIn(f"provisioning: {active}",output)
+                output=self.run_serial_command("join",paired=paired,provisioning=active)
+                self.assertIn("Add Device",output)
+                self.assertIn("slowly pulsing blue light in the app",output)
+                if active:
+                    self.assertNotIn("Pair button",output)
+                else:
+                    self.assertIn("Pair button",output)
+                    self.assertIn("soft white",output)
+                    self.assertIn("5 seconds and release",output)
+                    self.assertIn("3 minutes",output)
 
 
 class TestEvents(TestCase):

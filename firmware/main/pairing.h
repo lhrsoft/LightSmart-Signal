@@ -2,6 +2,16 @@
 #pragma once
 #include <string.h>
 #include "protocol.h"
+#include "pair_status.h"
+
+/* 长按松手后才写入一次性标记。冷启动、断电、异常复位和解绑均不开放广播。 */
+#define SIGNAL_PAIR_BOOT 0x53473142u
+typedef enum { SIGNAL_WAIT, SIGNAL_PAIR, SIGNAL_RECONNECT } signal_start_t;
+static inline signal_start_t signal_start(bool software_reset,volatile uint32_t *marker,bool configured) {
+    bool requested=software_reset && *marker==SIGNAL_PAIR_BOOT;
+    *marker=0;
+    return requested?SIGNAL_PAIR:configured?SIGNAL_RECONNECT:SIGNAL_WAIT;
+}
 
 /* GATT 构建前只注册这四个特征。默认的写凭据、重置端点不应出现在广播服务里。 */
 static inline bool signal_ble_endpoint(const char *name) {
@@ -12,6 +22,29 @@ static inline bool signal_ble_endpoint(const char *name) {
 typedef enum {
     PAIR_IDLE, PAIR_ARMED, PAIR_CONFIRMED, PAIR_QUEUED, PAIR_JOINING, PAIR_WIFI_ERROR, PAIR_JOINED
 } signal_phase_t;
+
+/* 未配网时从白光峰值开始，谷底也能看出通电。不会改变用户的提醒状态。 */
+static inline uint32_t signal_wait_frame(uint32_t ms) {
+    const unsigned half=SIGNAL_NEEDS_SETUP_PERIOD_MS/2;
+    unsigned t=ms%SIGNAL_NEEDS_SETUP_PERIOD_MS;
+    unsigned peak=SIGNAL_NEEDS_SETUP_RGB&255u;
+    unsigned level=1+((peak-1)*(t<half?half-t:t-half)+half/2)/half;
+    return level*0x010101u;
+}
+
+/* 复用窗帘灯的相位和取整方式。配网灯独立于用户自定义颜色、亮度和自动熄灭。 */
+static inline uint32_t signal_pair_frame(signal_phase_t phase,uint32_t ms) {
+    if (phase==PAIR_JOINED) return 0;
+    if (phase==PAIR_QUEUED || phase==PAIR_JOINING)
+        return ms%SIGNAL_CONNECTING_PERIOD_MS<SIGNAL_CONNECTING_PERIOD_MS/2?SIGNAL_CONNECTING_RGB:0;
+    if (phase==PAIR_WIFI_ERROR) {
+        unsigned t=ms%SIGNAL_WIFI_ERROR_PERIOD_MS;
+        return t<150 || (t>=300 && t<450)?SIGNAL_WIFI_ERROR_RGB:0;
+    }
+    unsigned t=ms%SIGNAL_PAIRING_PERIOD_MS;
+    unsigned gain=4+96*(t<SIGNAL_PAIRING_PERIOD_MS/2?t:SIGNAL_PAIRING_PERIOD_MS-t)/(SIGNAL_PAIRING_PERIOD_MS/2);
+    return SIGNAL_PAIRING_RGB*gain/100; /* 纯蓝，只有低字节有效 */
+}
 
 typedef struct {
     signal_phase_t phase;

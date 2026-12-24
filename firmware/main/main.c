@@ -61,10 +61,9 @@ static int64_t now_ms(void) { return esp_timer_get_time()/1000; }
 
 /* 配网与云任务分开启动，避免 BLE 跟 TLS 同时占用内存。软件复位只消费一次标记。 */
 static __NOINIT_ATTR volatile uint32_t next_boot;
-#define PAIR_BOOT 0x53473142u
 static signal_pair_t pairing;
 static settings_t original, candidate;
-static bool provisioning, rejoin, blinking, secure;
+static bool provisioning, rejoin, secure, holding_pair;
 static char ble_name[10];
 static int64_t retry_until, restart_at;
 static volatile bool wifi_disconnected;
@@ -138,15 +137,8 @@ static bool transmit_frame(const uint8_t grb[3]) {
     return true;
 }
 
-/* 配对时的蓝色预览始终低亮，独立于上次灯光效果。 */
-static bool transmit(int rgb,int ceiling) {
-    uint8_t grb[3];
-    signal_grb(rgb,ceiling,grb);
-    return transmit_frame(grb);
-}
-
 static void animation_tick(int64_t now) {
-    if (!lit || selected.effect!=SIGNAL_BREATHE || restart_at) return;
+    if (!lit || selected.effect!=SIGNAL_BREATHE || restart_at || holding_pair) return;
     uint8_t frame[3];
     signal_breathe(peak_grb,now-animation_start_us,frame);
     if (signal_frame_rgb(frame)!=frame_rgb && !transmit_frame(frame)) {
@@ -588,38 +580,27 @@ static void start_pairing(void) {
     original=cfg;
     rejoin=original.secret[0] && !original.ticket[0];
     provisioning=true;
-    pairing.window_end=now_ms()+300000;
     ESP_ERROR_CHECK(wifi_prov_mgr_start_provisioning(WIFI_PROV_SECURITY_1,NULL,ble_name,NULL));
     /* manager 启动成功后会恢复 FLASH 设置，先切回 RAM，再开放自定义端点。 */
     ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
     wifi_prov_mgr_endpoint_unregister("prov-config");
     wifi_prov_mgr_endpoint_unregister("prov-ctrl");
     ESP_ERROR_CHECK(wifi_prov_mgr_endpoint_register("lightsmart",provision_request,NULL));
+    pairing.window_end=now_ms()+SIGNAL_PAIR_WINDOW_MS;
 }
 
-/* 低亮蓝色只用于确认指定输出，不经过用户自定义色彩，也不计入云端提醒。 */
-static void pairing_light(int64_t now) {
-    static int64_t change_at;
-    static uint32_t generation;
-    static bool on;
-    if (blinking && (pairing.phase!=PAIR_ARMED || generation!=pairing.generation)) {
-        transmit(0,3);
-        blinking=false;
-    }
-    if (pairing.phase!=PAIR_ARMED) return;
-    if (!blinking) {
-        if ((lit && !show(0)) || !output(pairing.pin,3,0) || !transmit(0x0000ff,3)) {
-            signal_disconnect(&pairing);
-            return;
-        }
-        generation=pairing.generation;
-        on=blinking=true;
-        change_at=now+450;
-    } else if (now>=change_at) {
-        on=!on;
-        if (!transmit(on?0x0000ff:0,3)) signal_disconnect(&pairing);
-        change_at=now+450;
-    }
+/* 提示不写入 NVS。只用保存的灯脚、首次默认脚或手机明确选择的脚，不扫描 GPIO。 */
+static bool indicator_frame(uint32_t rgb) {
+    if (frame_rgb==rgb) return true;
+    const uint8_t grb[3]={rgb>>8,rgb>>16,rgb};
+    return transmit_frame(grb);
+}
+
+static bool pairing_light(signal_phase_t phase,int64_t now) {
+    int pin=signal_pin(cfg.pin)?cfg.pin:SIGNAL_DEFAULT_PIN;
+    if (phase==PAIR_ARMED || phase==PAIR_CONFIRMED) pin=pairing.pin;
+    if ((!tx || cfg.pin!=pin) && !output(pin,3,0)) return false;
+    return indicator_frame(signal_pair_frame(phase,(uint32_t)now));
 }
 
 static void join_error(void) {
@@ -661,10 +642,13 @@ static void pairing_tick(int64_t now) {
         if (now>=pairing.deadline || now>=pairing.window_end) signal_disconnect(&pairing);
         if (now>=pairing.window_end) {
             provisioning=false;
-            if (original.secret[0]) restart_at=now;
+            if (tx) show(0);
+            restart_at=now; /* 已绑定恢复原网络，未绑定回到白色呼吸。 */
+            return;
         }
     }
-    pairing_light(now);
+    if (!pairing_light(pairing.phase,now) && pairing.phase==PAIR_ARMED)
+        signal_disconnect(&pairing);
 }
 
 /* 串口仅供查询、未配对时试色及本机清除。不得经此写入网络、票据或设备密钥。 */
@@ -672,8 +656,9 @@ static bool serial_command(cJSON *p) {
     const char *op=strval(p,"op");
     if (!strcmp(op,"info")) {
         bool paired=cfg.secret[0]&&!cfg.ticket[0];
-        printf("SIGNAL {\"chip\":\"%s\",\"firmware\":\"" FW_VERSION "\",\"paired\":%s,\"connected\":%s,\"pin\":%d,\"on\":%s,\"region\":\"%s\"}\n",
-            SIGNAL_CHIP,paired?"true":"false",connected?"true":"false",cfg.pin,lit?"true":"false",paired?(cfg.us?"us":"cn"):"");
+        printf("SIGNAL {\"chip\":\"%s\",\"firmware\":\"" FW_VERSION "\",\"paired\":%s,\"connected\":%s,\"pin\":%d,\"on\":%s,\"region\":\"%s\",\"provisioning\":%s,\"frameRGB\":%lu}\n",
+            SIGNAL_CHIP,paired?"true":"false",connected?"true":"false",cfg.pin,lit?"true":"false",paired?(cfg.us?"us":"cn"):"",
+            provisioning?"true":"false",(unsigned long)frame_rgb);
         return false;
     }
     if (restart_at || pairing.phase!=PAIR_IDLE) { puts("SIGNAL ERROR"); return false; }
@@ -683,7 +668,7 @@ static bool serial_command(cJSON *p) {
             puts("SIGNAL OK"); return true;
         }
     }
-    if (!strcmp(op,"preview") && !cfg.secret[0]) {
+    if (!strcmp(op,"preview") && !cfg.secret[0] && !provisioning && !holding_pair) {
         int pin=number(p,"pin",-1),cap=number(p,"ceiling",3),rgb=number(p,"rgb",-1);
         if (rgb>=0 && rgb<=0xffffff && output(pin,cap,60) && show(rgb)) {
             puts("SIGNAL OK"); return false;
@@ -693,8 +678,6 @@ static bool serial_command(cJSON *p) {
 }
 
 void app_main(void) {
-    bool requested=esp_reset_reason()==ESP_RST_SW && next_boot==PAIR_BOOT;
-    next_boot=0;
     ESP_ERROR_CHECK(nvs_flash_init());
     ESP_ERROR_CHECK(nvs_open("signal",NVS_READWRITE,&storage));
     guard=xSemaphoreCreateMutex();
@@ -709,11 +692,13 @@ void app_main(void) {
     setvbuf(stdout,NULL,_IONBF,0);
     size_t size=sizeof(cfg);
     if (nvs_get_blob(storage,"config",&cfg,&size)!=ESP_OK || size!=sizeof(cfg)) cfg=(settings_t){0};
+    signal_start_t mode=signal_start(esp_reset_reason()==ESP_RST_SW,&next_boot,cfg.secret[0]!=0);
     read_route();
     if (signal_limits(cfg.pin,cfg.ceiling,cfg.seconds)) output(cfg.pin,cfg.ceiling,cfg.seconds);
+    if (mode==SIGNAL_WAIT && !tx) output(SIGNAL_DEFAULT_PIN,3,0);
     printf("SIGNAL READY %s\n",SIGNAL_CHIP);
-    if (requested || !cfg.secret[0]) start_pairing();
-    else {
+    if (mode==SIGNAL_PAIR) start_pairing();
+    else if (mode==SIGNAL_RECONNECT) {
         prepare_animation();
         snprintf(boot,sizeof(boot),"%08lx%08lx",(unsigned long)esp_random(),(unsigned long)esp_random());
         xTaskCreate(cloud,"signal_cloud",16384,NULL,4,NULL);
@@ -745,28 +730,25 @@ void app_main(void) {
         }
         xSemaphoreTake(guard,portMAX_DELAY);
         int64_t now=now_ms();
-        bool was_provisioning=provisioning;
         if (provisioning) pairing_tick(now);
-        bool confirming=blinking && pairing.phase==PAIR_ARMED;
-        uint32_t generation=confirming?(0x80000000u|pairing.generation):light_generation;
         signal_press_t press=signal_press(&button,gpio_get_level(SIGNAL_BUTTON_GPIO)==0,(uint32_t)now,
-                                          generation,confirming || lit);
-        if (press==SIGNAL_PRESS_LONG && !restart_at &&
-            pairing.phase!=PAIR_QUEUED && pairing.phase!=PAIR_JOINING) {
-            if (tx) show(0);
-            next_boot=PAIR_BOOT;
+                                          light_generation,!provisioning && lit);
+        bool can_pair=!restart_at && pairing.phase!=PAIR_QUEUED && pairing.phase!=PAIR_JOINING;
+        holding_pair=button.held && can_pair;
+        if (holding_pair && !provisioning) pairing_light(PAIR_IDLE,now);
+        if (press==SIGNAL_PRESS_LONG && can_pair) {
+            next_boot=SIGNAL_PAIR_BOOT;
             restart_at=now;
         }
-        if (confirming && press==SIGNAL_PRESS_SHORT) signal_confirm(&pairing,now);
-        bool dismiss=!confirming && press==SIGNAL_PRESS_SHORT;
-        if (lit && (dismiss || (until_ms && now>=until_ms))) {
+        if (!provisioning && !holding_pair && lit &&
+            (press==SIGNAL_PRESS_SHORT || (until_ms && now>=until_ms))) {
             // 不清除 last_id，云端重发旧指令也不会重新亮灯。下一条新指令照常执行。
             if (show(0)) ++revision;
         }
+        if (mode==SIGNAL_WAIT && tx && !lit && !holding_pair && !restart_at)
+            indicator_frame(signal_wait_frame((uint32_t)now));
         bool restart=restart_at && now>=restart_at;
-        bool stop=was_provisioning && !provisioning;
         xSemaphoreGive(guard);
         if (restart) esp_restart();
-        if (stop) wifi_prov_mgr_deinit();
     }
 }

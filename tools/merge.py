@@ -5,7 +5,7 @@ import json
 import subprocess
 import sys
 
-VERSION = "0.4.0"
+VERSION = "0.4.1"
 
 
 def merge(build, folder):

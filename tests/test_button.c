@@ -59,14 +59,62 @@ static void test_long_press(void) {
     down(&b,5500,0,false);
     assert(!signal_press(&b,false,10499,0,false));
     assert(!signal_press(&b,false,10529,0,false));
+    assert(!b.held);
     down(&b,11000,1,true);
+    assert(!signal_press(&b,true,15999,2,false) && !b.held);
     assert(!signal_press(&b,true,16000,2,false)); /* wait for release */
+    assert(b.held);
     assert(!signal_press(&b,false,16000,2,false));
     assert(signal_press(&b,false,16030,2,false)==SIGNAL_PRESS_LONG);
+    assert(!b.held);
     assert(!signal_press(&b,false,16100,2,false));
     down(&b,UINT32_MAX-3000u,2,false);
     assert(!signal_press(&b,false,2010,2,false));
     assert(signal_press(&b,false,2040,2,false)==SIGNAL_PRESS_LONG);
+}
+
+static void test_pairing_start(void) {
+    for (unsigned i=0;i<2;++i) {
+        signal_start_t normal=i?SIGNAL_RECONNECT:SIGNAL_WAIT;
+        uint32_t marker=SIGNAL_PAIR_BOOT;
+        assert(signal_start(false,&marker,i)==normal && !marker);
+        assert(signal_start(true,&marker,i)==normal);
+        marker=SIGNAL_PAIR_BOOT;
+        assert(signal_start(true,&marker,i)==SIGNAL_PAIR && !marker);
+        assert(signal_start(true,&marker,i)==normal); /* request consumed once */
+    }
+    assert(SIGNAL_PAIR_HOLD_MS==5000 && SIGNAL_PAIR_WINDOW_MS==180000);
+    assert(signal_wait_frame(0)==SIGNAL_NEEDS_SETUP_RGB);
+    assert(signal_wait_frame(1600)==0x010101);
+    for (unsigned t=0;t<3200;++t) {
+        unsigned frame=signal_wait_frame(t);
+        assert(frame>=0x010101 && frame<=0x0a0a0a);
+        assert(frame==(frame&255u)*0x010101u);
+        assert(frame==signal_wait_frame(3200-t) && frame==signal_wait_frame(t+3200));
+        if (t<1600) assert(frame>=signal_wait_frame(t+1));
+    }
+    assert(signal_pair_frame(PAIR_IDLE,0)==1);
+    assert(signal_pair_frame(PAIR_IDLE,1200)==48);
+    for (unsigned t=0;t<2400;++t) {
+        unsigned frame=signal_pair_frame(PAIR_IDLE,t);
+        assert(frame>=1 && frame<=48);
+        assert(frame==signal_pair_frame(PAIR_ARMED,t));
+        assert(frame==signal_pair_frame(PAIR_CONFIRMED,t+2400));
+        assert(frame==signal_pair_frame(PAIR_IDLE,2400-t));
+        assert(signal_pair_frame(PAIR_JOINED,t)==0);
+    }
+    assert(signal_pair_frame(PAIR_JOINING,249)==0x181000);
+    assert(!signal_pair_frame(PAIR_JOINING,250));
+    assert(signal_pair_frame(PAIR_WIFI_ERROR,0)==0x200000);
+    assert(!signal_pair_frame(PAIR_WIFI_ERROR,150));
+    assert(signal_pair_frame(PAIR_WIFI_ERROR,300)==0x200000);
+    assert(!signal_pair_frame(PAIR_WIFI_ERROR,450));
+    signal_pair_t p={.window_end=SIGNAL_PAIR_WINDOW_MS};
+    const char *nonce="0123456789abcdef0123456789abcdef";
+    assert(signal_arm(&p,1,nonce,SIGNAL_DEFAULT_PIN,179900));
+    assert(signal_phone_confirm(&p,1,nonce,179950));
+    assert(signal_may_join(&p,1,nonce,179999));
+    assert(!signal_may_join(&p,1,nonce,180000));
 }
 
 static void test_pairing(void) {
@@ -169,6 +217,7 @@ int main(void) {
     test_gpio();
     test_color();
     test_long_press();
+    test_pairing_start();
     test_pairing();
     test_fields();
     signal_button_t b={0};

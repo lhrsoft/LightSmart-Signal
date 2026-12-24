@@ -95,16 +95,7 @@ def sheet(folder, products_only=False, *, website=False):
     white=(.985,.99,1)
     dark=(.08,.18,.21)
     teal=(.06,.84,.80)
-    tray,key=base(),button()
-    if website:
-        # Display-only exterior. Leave printing geometry and assembly diagrams unchanged.
-        # The thinner PETG window is entirely inside. The web page supplies the light.
-        roof=block(W,L,H-SEAM,0,Y,SEAM,3.4).faces(">Z").edges().fillet(1.1)
-        roof=roof.cut(cylinder(BORE_R,0,H+1))
-        tray=tray.union(roof)
-        assert tray.val().isValid() and len(tray.solids().vals())==1
-    else:
-        cap,slide=cover(),keeper()
+    tray,key,cap,slide=base(),button(),cover(),keeper()
     ref=board()
     populated=[(tray,white)]
     for k,p in ref.items():
@@ -114,18 +105,27 @@ def sheet(folder, products_only=False, *, website=False):
         if k=='rgb':col=teal
         if k.startswith('usb'):
             x=p.val().BoundingBox().center.x
-            p=p.cut(block(7.8,3,2.3,x,.2,TOP+.45))
-            populated.append((block(7.7,.05,2.15,x,1.65,TOP+.51),dark))
+            # Round the visual shell and recess the tongue. The fit check in
+            # enclosure.py still uses the larger rectangular keep-out.
+            p=p.edges('|Y').fillet(1.48)
+            opening=block(8.1,3.6,2.54,x,.6,USB_Z-1.27).edges('|Y').fillet(1.19)
+            p=p.cut(opening)
+            back=block(8.09,.08,2.53,x,2.36,USB_Z-1.265).edges('|Y').fillet(1.18)
+            tongue=block(6.5,2.2,.62,x,1.18,USB_Z-.31).edges('|Y').fillet(.27)
+            populated.extend([(back,(.07,.09,.12)),(tongue,(.34,.39,.43))])
         populated.append((p,col))
     if website:
         folder.mkdir(exist_ok=True,parents=True)
-        eye,focus=(95,-33,82),(0,Y,7)
+        # Keep the camera locked to the PCB. The R5 enclosure is shorter at
+        # the USB end, but the web light and hit target stay in the same place.
+        eye,focus=(95,-33,82),(0,31.8,7)
+        populated.extend([(cap,white),(slide,white)])
         product=view([*populated,(key,white)],eye,focus,960,640,29,transparent=True,presentation=True)
-        product.save(folder/'signal-case-v2.webp',lossless=True)
+        product.save(folder/'signal-case-r5.webp',lossless=True)
         # Keep the exact same camera and ambient occlusion. Only the switch moves.
         pressed=view([*populated,(key.translate((0,0,-.7)),white)],eye,focus,
                      960,640,29,transparent=True,presentation=True,viewport=(409,236,144,120))
-        pressed.save(folder/'signal-pressed-v2.webp',lossless=True)
+        pressed.save(folder/'signal-pressed-r5.webp',lossless=True)
         return
     mask=cq.Workplane('XY',origin=(X_LED,Y_LED,H+.01)).slot2D(18.4,6.4,90).extrude(.02)
     if products_only:
@@ -146,21 +146,20 @@ def sheet(folder, products_only=False, *, website=False):
     def label(x,y,s,n,col=ink,b=False):
         ft=ImageFont.truetype('C:/Windows/Fonts/'+('msyhbd.ttc' if b else 'msyh.ttc'),n)
         d.text((x,y),s,fill=col,font=ft,anchor='lt')
-    label(60,50,'LightSmart   /   开放灯   R4',47,ink,True)
+    label(60,50,'LightSmart   /   开放灯   R5',47,ink,True)
     label(1304,65,'S3     ·     WHITE  PETG     /     01',24,muted,True)
     d.line((60,125,1700,125),fill='#c1cfd5',width=2)
     unit=[*populated,(cap,white),(key,white),(slide,white),(mask,teal)]
-    page.paste(view(unit,(85,-42,76),(0,Y,7),930,700,31.5),(60,158))
-    page.paste(view(unit,(70,-52,45),(BX,BY,13.55),680,340,5.45),(1020,158))
-    inside=[(p.rotate((0,Y,0),(0,Y+1,0),180),white) for p in (cap,key,slide)]
-    page.paste(view(inside,(83,-1,138),(-2.8,Y,-10),680,340,25.8,(-1,0,0)),(1020,518))
+    page.paste(view(unit,(85,-42,76),(0,Y,7),930,700,31.5,presentation=True),(60,158))
+    page.paste(view(unit,(BX-1,BY-32,116),(BX-1,BY+5.5,H),680,340,12,(0,1,0),presentation=True),(1020,158))
+    page.paste(view(unit,(0,-95,USB_Z),(0,0,USB_Z),680,340,10.4,presentation=True),(1020,518))
     label(88,187,'01    装配示意',24,ink,True)
-    label(1046,180,'02    独立圆键    /    局部放大',21,ink,True)
-    label(1046,540,'03    上盖内侧    /    防反装定位结构',21,ink,True)
-    label(88,802,'机身    68.8 × 33.6 × 13.4 mm',24,ink,True)
-    for x,title,detail in [(60,'8.8 mm 凸起圆键','轻按并松开，熄灭本次提醒。'),
-                            (620,'18.4 × 6.4 mm 灯窗','整面等厚 0.6 mm，灯腔两端改直壁。'),
-                            (1170,'6.4 mm 实心遮光区','独立挡光筋隔开电源灯和 RGB。')]:
+    label(1090,180,'02    配网键',21,ink,True)
+    label(1090,540,'03    共用开口',21,ink,True)
+    label(88,802,f'机身    {L:g} × {W:g} × {H:g} mm',24,ink,True)
+    for x,title,detail in [(60,'HOLD PAIR    /    配网键','长按 5 秒再松开，短按熄灭提醒。'),
+                            (620,'18.4 × 6.4 mm 灯窗','未配网时柔白呼吸，配网时蓝色呼吸。'),
+                            (1170,'24 × 4.4 mm 横向开口','两个 Type-C 口共用，只接一根线。')]:
         label(x,910,title,30,ink,True)
         label(x,963,detail,24,muted)
     label(60,1040,'机身高度不含按键。四件均用白色 PETG 打印，青色仅标出灯窗。实际透光和按键手感待试印确认。',21,muted)
@@ -169,7 +168,7 @@ def sheet(folder, products_only=False, *, website=False):
     # Inside view with USB end above. The fork moves along -X, to the left.
     page=Image.new('RGB',(1760,965),'#f9fbfc')
     d=ImageDraw.Draw(page)
-    label(60,50,'LightSmart   /   圆键装配',45,ink,True)
+    label(60,50,'LightSmart   /   配网键装配',45,ink,True)
     label(1304,65,'S3     ·     WHITE  PETG     /     02',24,muted,True)
     d.line((60,125,1700,125),fill='#c1cfd5',width=2)
     label(60,156,'拔下 USB，将上盖翻至内侧朝上。下图均从盖内看，接口端在图上方。',26,muted)
@@ -179,9 +178,9 @@ def sheet(folder, products_only=False, *, website=False):
     blue=(.15,.65,.76)
     gold=(1,.64,.24)
     for i,(title,first,second) in enumerate([
-        ('放入圆键','大圆面朝下，穿入圆孔。','小圆柱朝上，对着主板。'),
+        ('放入配网键','大圆面朝下，穿入圆孔。','小圆柱朝上，对着主板。'),
         ('推入挡片','宽面贴盖，叉口朝向小圆柱。','从靠近圆孔的长边沿槽推入。'),
-        ('确认位置','挡片的两叉应包住小圆柱。','扶住挡片翻盖，圆键对准 BOOT。')]):
+        ('确认位置','挡片的两叉应包住小圆柱。','扶住挡片翻盖，键柱对准配网键。')]):
         x=60+i*555
         elements=[(top,white),(stem,gold)]
         if i:
@@ -197,17 +196,17 @@ def sheet(folder, products_only=False, *, website=False):
         label(x,775,first,23,muted)
         label(x,816,second,23,muted)
     d.line((60,877,1700,877),fill='#c1cfd5',width=2)
-    label(60,904,'橙色代表按钮，蓝色代表挡片，均为示意色。扣盖后先断电试按，确认松手能回弹，再松开按键通电。',22,muted)
+    label(60,904,'橙色代表配网键，蓝色代表挡片，均为示意色。扣盖后先断电试按，确认松手能回弹，再松开配网键通电。',22,muted)
     page.save(folder/'assembly.png')
 
     # Matching CAD views of the two rear corners. Highlight the locating geometry
     # separately from the moving button and the four existing latch positions.
     page=Image.new('RGB',(1760,940),'#f9fbfc')
     d=ImageDraw.Draw(page)
-    label(60,48,'LightSmart   /   R4 无尾柱上盖',45,ink,True)
+    label(60,48,'LightSmart   /   R5 合盖定位',45,ink,True)
     label(1280,66,'S3     ·     WHITE  PETG     /     03',24,muted,True)
     d.line((60,124,1700,124),fill='#c1cfd5',width=2)
-    label(60,156,'尾端两根细柱已取消。将蓝色凸耳对准底座两侧的蓝色凹槽，平放上盖。',25,muted)
+    label(60,156,'将蓝色凸耳对准底座两侧的蓝色凹槽。上盖应平放，四周间隙均匀。',25,muted)
     wings=[wing(s) for s in (-1,1)]
     seats=[block(1.18,4.35,.08,s*15,KEY_Y,KEY_Z-.3) for s in (-1,1)]
     lid_parts=[(cap.cut(wings[0]).cut(wings[1]),white)]
@@ -223,13 +222,13 @@ def sheet(folder, products_only=False, *, website=False):
     label(900,690,'02    底座内侧',29,ink,True)
     label(900,747,'清理槽内拉丝，垂直落盖，再对称按紧四个卡扣。',24,muted)
     d.line((60,824,1700,824),fill='#c1cfd5',width=2)
-    label(60,850,'已有 R3 底座、圆键和挡片时只需打印 R4 上盖。尾端旧窄槽留空。蓝色仅标示定位结构，无需换色。',23,muted)
+    label(60,850,'R5 底座和上盖请成套使用。已有 R4 配网键和挡片可继续使用。蓝色仅标示定位结构，无需换色。',23,muted)
     page.save(folder/'fit.png')
 
     # Show the real contact faces on one long wall. USB is on the left in all four views.
     page=Image.new('RGB',(1760,1050),'#f9fbfc')
     d=ImageDraw.Draw(page)
-    label(60,50,'LightSmart   /   R4 防反装',45,ink,True)
+    label(60,50,'LightSmart   /   R5 防反装',45,ink,True)
     label(1280,66,'S3     ·     WHITE  PETG     /     04',24,muted,True)
     d.line((60,124,1700,124),fill='#c1cfd5',width=2)
     label(60,156,'USB 开口朝左，灯窗也要靠左。将上盖放平，侧边凸耳入槽后，再按两侧卡扣。',25,muted)
@@ -252,7 +251,7 @@ def sheet(folder, products_only=False, *, website=False):
         cross=cut_base+[(upper,(.79,.84,.9)),(rib,gold),(ear,gold)]
         page.paste(view(cross,(120,Y,9),(0,Y,9),800,226,10.5),(x,700))
         label(x,950,('凸耳进入尾端凹槽，盖缝齐平。' if not i else
-            '反放时留缝约 4.8 mm。提起上盖，转半圈再放。'),24,muted)
+            f'反放时留缝约 {gap:g} mm。提起上盖，转半圈再放。'),24,muted)
     page.save(folder/'orientation.png')
 
 
