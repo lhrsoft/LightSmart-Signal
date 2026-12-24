@@ -1,6 +1,6 @@
 # LightSmart Signal · 轻智能开放灯
 
-**离开电脑，也能看见 AI 的工作状态。** 用轻智能 App 配好灯，就能让 Codex 的工作进度显示在桌上的一盏小灯上。Muse、Gemini 和其他 AI 工具也可以通过开放 API 接入。你无需自己开发 iPhone App。
+**离开电脑，也能看见 AI 的工作状态。** 桌上的灯亮蓝色，Codex 还在工作。变成橙色，就该回来确认授权了。用轻智能配对即可，无需自己开发 iPhone App。Muse、Gemini 和其他工具也可以通过开放 API 接入。
 
 **See what your AI is doing without watching a screen.** Pair the light in the LightSmart iPhone app. Use the Codex plugin, or connect Muse, Gemini or any workflow that can send authenticated HTTPS requests. No iOS development required.
 
@@ -10,9 +10,7 @@
 
 *联动示意图 · [查看动态演示](https://smart.c2345.com/#signal-light)*
 
-## 什么时候需要回到电脑前？
-
-用 Codex 写代码时，你可以去做别的事。灯变橙色时，再回来看看它需要你确认什么。
+## Codex 的四种灯色
 
 | 🔵 蓝色 | 🟠 橙色 | 🟢 绿色 | 🔴 红色 |
 | --- | --- | --- | --- |
@@ -27,7 +25,7 @@
 - **使用 Muse、Gemini 或其他工具**　让工具或它调用的自动化流程在状态变化时[发送一次 HTTPS 请求](https://smart.c2345.com/developers/signal/#direct)。例如报告生成后点亮绿灯。工具需要能触发事件、妥善保管密钥并主动发出请求。无需安装 Codex 插件。
 - **自己组装**　用一块带可编程全彩灯的 ESP32 开发板，配上[开源固件](firmware/README.md)和[可打印外壳](hardware/PRINT.md)。也可以[自定义灯光](firmware/main/user_light.h)。
 
-**iPhone 文字提醒（尚未开放）**　例如橙灯亮起时，轻智能还可以在 iPhone 上提示“请确认是否运行测试”。此功能需要新版服务和 App，并由你主动开启通知。目前已发布的插件只发送颜色。[查看文字提醒的接入条件](#颜色和文字提醒)
+**iPhone 文字提醒（尚未开放）**　开放后，工具可以在点亮橙灯的同时，给你的 iPhone 发一句“请确认是否运行测试”。需要你在轻智能里主动开启通知。[查看文字提醒的接入条件](#颜色和文字提醒)
 
 *iPhone text alerts are not live yet. The published Codex plugin sends colors only.*
 
@@ -99,6 +97,14 @@ python tools/signal_usb.py --port COM5 preview --pin 48 --color amber --limit 3
 
 将变量配置在本机安全环境中，运行 [Python 示例](examples/signal_light.py)。也可以在自动化工具中按[请求示例](https://smart.c2345.com/developers/signal/green.json)设置地区地址、Bearer 认证和 JSON 正文。只向所选地区的轻智能接口发送密钥，禁止跟随重定向。每次事件都要由你的程序主动发出请求。
 
+### 不想写脚本？把这段话交给 AI
+
+先完成上面的配对和本机密钥配置。下面以“报告写完后亮绿灯”为例，适用于能在你的授权下读取本机配置并发送请求的工具。
+
+> 本次报告生成后，请按 https://smart.c2345.com/developers/signal/green.json 的示例，让我的开放灯亮绿灯。只用本机已配置的地区、设备 ID 和开发者密钥。确认是我的开放灯后再发送。支持灯效时用 effectBody，否则用 body。查询回执，告诉我设备是否确认。只向所选地区的轻智能接口发送密钥，不跟随重定向，不显示密钥。缺少配置时请停下，告诉我缺哪一项。
+
+### 在终端里发送颜色
+
 ```sh
 python examples/signal_light.py 00FFCC --wait
 python examples/signal_light.py message
@@ -111,7 +117,19 @@ python examples/signal_light.py off
 
 ## 颜色和文字提醒
 
-**当前请只发送颜色。** 当目标灯的 `api.signalMessageVersion` 为 1 时，才可在 `kind=color` 的请求里选填同级字段 `message`。它是一行 1–120 个字符的短提示，例如“报告已生成，可以查看了”。不填就只改变灯色。不要附带对话、口令或敏感信息，通知预览可能显示在锁屏上。
+**当前请只发送颜色。** [开放 API](https://smart.c2345.com/developers/#signal-message) 已定义可选的 `message` 字段，iPhone 通知服务尚未启用。开放后，在轻智能「设置 → 开放 API → 开放灯文字通知」中开启，并允许系统通知。
+
+发送前检查两项条件。只有 `GET /api/v1/server` 返回 `phonePush: true`，且 `GET /api/v1/devices` 中目标开放灯的 `api.signalMessageVersion` 为 1，才在颜色请求中附加 `message`。任一条件不满足或无法确认，就省略这个字段。以下是两项条件都满足时的请求示例。
+
+```json
+{
+  "kind": "color",
+  "color": {"red": 1, "green": 0.52549, "blue": 0},
+  "message": "报告已生成，请确认是否发送。"
+}
+```
+
+提示限一行，长度为 1–120 个 Unicode 码点。文字可能出现在锁屏上，请勿附带对话、口令或敏感信息。
 
 手机和灯分别接收提醒。灯的 `device_applied` 回执只代表设备已执行指令。手机请另看 `channels.phonePush`，`not_enabled` 表示通知未启用，`accepted` 表示 Apple 已受理，不能证明手机已显示或用户已读。
 
