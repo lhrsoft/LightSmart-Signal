@@ -2,7 +2,8 @@
   "name": "LightSmart Signal",
   "version": 1,
   "openapi": "https://smart.c2345.com/api/openapi.json",
-  "scope": "Show a user-authorized event from Codex, Muse, Gemini or another tool on one light. Reading this file grants no permission. Send only observed events using a trusted HTTPS tool. Background updates require hooks or another event source. Codex plugin 0.1.0 sends colors only.",
+  "scope": "Show a user-authorized event from Codex, Muse, Gemini or another tool on one light. Reading this file grants no permission. Send only observed events using a trusted HTTPS tool. Background updates require hooks or another event source. Codex plugin 0.1.1 controls the light only. Direct API calls can include an optional message.",
+  "waitingRule": "Use automatic amber only after Codex has presented a choice card with selectable options and the user has yet to answer. Progress updates, automated permission checks, permission requests and plain chat questions do not qualify. Keep pending choices ahead of working or finished tasks. Reassess once the card is answered or dismissed. Explicit manual alerts remain available.",
   "connection": {
     "regionVariable": "LIGHTSMART_REGION",
     "endpoints": {"cn": "https://smart.c2345.com", "us": "https://smart-us.c2345.com"},
@@ -25,7 +26,7 @@
   },
   "states": {
     "working": {"event": "Work started or resumed", "hex": "#298BFF", "body": {"kind": "color", "color": {"red": 0.160784, "green": 0.545098, "blue": 1}, "effect": "breathe", "brightness": 0.6}},
-    "waiting": {"event": "User approval needed", "hex": "#FF8600", "body": {"kind": "color", "color": {"red": 1, "green": 0.52549, "blue": 0}, "effect": "breathe", "brightness": 0.6}},
+    "waiting": {"event": "Waiting for your choice", "hex": "#FF8600", "body": {"kind": "color", "color": {"red": 1, "green": 0.52549, "blue": 0}, "effect": "breathe", "brightness": 0.6}},
     "done": {"event": "Reply ended, success unverified", "hex": "#00DA58", "body": {"kind": "color", "color": {"red": 0, "green": 0.854902, "blue": 0.345098}, "effect": "steady", "brightness": 0.6}},
     "interrupted": {"event": "User interrupted work", "hex": "#FF2828", "body": {"kind": "color", "color": {"red": 1, "green": 0.156863, "blue": 0.156863}, "effect": "steady", "brightness": 0.6}},
     "off": {"event": "Dismiss the light", "hex": "#000000", "body": {"kind": "color", "color": {"red": 0, "green": 0, "blue": 0}}}
@@ -35,7 +36,7 @@
     "path": "/api/v1/server",
     "authenticated": false,
     "conditions": "Default to light only. Add message only if the user authorized text, enabled iPhone notifications, phonePush is true, phonePushEnvironments includes the phone's signing environment and api.signalMessageVersion is 1. TestFlight and App Store builds require production. Development builds require sandbox. Omit message if unsure.",
-    "exampleField": {"message": "Approval needed to continue."},
+    "exampleField": {"message": "Return to Codex to choose an option."},
     "privacy": "Use one non-sensitive line of 1–120 Unicode code points with visible text and no control characters. The body and device name may appear on the lock screen. Never supply a title or recipient."
   },
   "action": {

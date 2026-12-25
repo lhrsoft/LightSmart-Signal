@@ -11,8 +11,8 @@ import uuid
 HOSTS = {"cn": "smart.c2345.com", "us": "smart-us.c2345.com"}
 COLORS = {"working": "298BFF", "waiting": "FF8600", "done": "00DA58",
           "interrupted": "FF2828", "message": "B740FF", "off": "000000"}
-EVENTS = {"UserPromptSubmit": "working", "PermissionRequest": "waiting",
-          "Stop": "done", "Interrupt": "interrupted"}
+EVENTS = {"UserPromptSubmit": "working", "Stop": "done", "Interrupt": "interrupted"}
+EFFECTS = {"working": "breathe", "waiting": "breathe", "done": "steady", "interrupted": "steady"}
 VAULT = ("LightSmart.Signal", "codex")
 
 
@@ -55,6 +55,10 @@ class Settings:
         vault().delete_password(*VAULT)
 
 
+class UnsupportedEffect(RuntimeError):
+    """The server rejected the explicit effect before queuing the color."""
+
+
 def api(settings, path, data=None):
     conn = HTTPSConnection(HOSTS[settings.region], timeout=1.8)
     try:
@@ -62,6 +66,8 @@ def api(settings, path, data=None):
                      json.dumps(data).encode() if data else None,
                      {"Authorization": "Bearer " + settings.key, "Content-Type": "application/json"})
         response = conn.getresponse()
+        if response.status == 422 and data and "effect" in data:
+            raise UnsupportedEffect()
         if response.status not in (200, 202):
             raise RuntimeError("Unexpected HTTP response")
         return json.loads(response.read(262144 if path == "devices" else 8192))
@@ -83,13 +89,21 @@ def check(settings):
     return "not_found"
 
 
-def send(settings, value, wait=False):
+def send(settings, value, wait=False, *, effect=None):
     if not re.fullmatch(r"#?[0-9a-fA-F]{6}", value):
         raise ValueError("Expected a six-digit RGB color")
     raw = bytes.fromhex(value.lstrip("#"))
     payload = {"kind": "color", "color": dict(zip(("red", "green", "blue"), (v / 255 for v in raw))),
                "brightness": 1, "ttlSeconds": 15, "requestID": uuid.uuid4().hex}
-    reply = api(settings, "devices/" + settings.device + "/actions", payload)
+    if effect:
+        payload.update(effect=effect, brightness=0.6)
+    path = "devices/" + settings.device + "/actions"
+    try:
+        reply = api(settings, path, payload)
+    except UnsupportedEffect:
+        # Pre-0.4.0 devices use the original color and their configured brightness ceiling.
+        legacy = {k: v for k, v in payload.items() if k != "effect"}
+        reply = api(settings, path, dict(legacy, brightness=1))
     action = reply["actionID"]
     if not re.fullmatch(r"[a-f0-9]{32}", action):
         raise ValueError("Invalid receipt")
@@ -101,3 +115,7 @@ def send(settings, value, wait=False):
             if reply["actionID"] != action or reply.get("deviceID", settings.device) != settings.device:
                 raise ValueError("Invalid receipt")
     return reply["status"]
+
+
+def send_status(settings, phase, wait=False):
+    return send(settings, COLORS[phase], wait, effect=EFFECTS.get(phase))

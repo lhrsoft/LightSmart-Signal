@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "lightsmart-signal",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Show local Codex activity on a LightSmart Signal light using the LightSmart developer API.",
   "license": "MIT",
   "extensions": {
