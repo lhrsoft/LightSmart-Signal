@@ -6,11 +6,11 @@
 
 **第一代单灯 LS-SG01**　工作时亮蓝灯，等你选择时亮橙灯。iPhone 也能收到 Codex 的问题。
 
-[![Codex 等待选择，第一代开放灯亮橙灯，iPhone 收到问题](docs/images/ls-sg01.svg)](https://smart.c2345.com/developers/signal/)
+[![Codex 等待选择，第一代开放灯亮橙灯，iPhone 收到问题](https://cdn.jsdelivr.net/gh/lhrsoft/LightSmart-Signal@845b7621198af6b1fee4fcf45faba8e61d56d60c/docs/images/ls-sg01.svg)](https://smart.c2345.com/developers/signal/)
 
 **Ring 24**　一个灯环，同时显示多个 AI 的工作状态，最多 24 项任务。
 
-[![Ring 24 同时显示多项任务的状态](docs/ring24/modes.svg)](https://smart.c2345.com/developers/ring24/)
+[![Ring 24 同时显示多项任务的状态](https://cdn.jsdelivr.net/gh/lhrsoft/LightSmart-Signal@845b7621198af6b1fee4fcf45faba8e61d56d60c/docs/ring24/modes.svg)](https://smart.c2345.com/developers/ring24/)
 
 ## 获取设备 ID 与密钥
 
