@@ -2,6 +2,56 @@
   "name": "LightSmart Signal",
   "version": 1,
   "openapi": "https://smart.c2345.com/api/openapi.json",
+  "firstSetup": {
+    "model": "LS-SG01",
+    "workflow": "Identify the user's setup first. For an existing light, skip flashing entirely and go directly to device selection. For a new board, handle the technical work and only ask the user for physical steps or necessary consent. An unattended status feed needs one authorized event source.",
+    "board": "Use a blank ESP32-S3, C3, C5 or C6 board with an addressable RGB LED and at least 4 MB flash. Confirm the exact board, chip and selected USB port. Never use these images on Ring 24, curtain controllers, bound lights or boards holding data.",
+    "flash": "Full images overwrite existing settings and partitions. Before any write, get explicit authorization for the identified blank board and confirm USB-only power with external power and LED strings disconnected. Use only the matching HTTPS archive below, no redirects. Verify its SHA-256, then the internal checksum. Follow the included README for esptool, write the merged image at 0x0 once and verify readback. Stop on ambiguity or error. Do not collect Wi-Fi credentials.",
+    "firmware": {
+      "ESP32-S3": {
+        "url": "https://smart.c2345.com/downloads/signal/v0.4.3/LightSmart_Signal_0.4.3_esp32s3_full.zip",
+        "sha256": "7b13a1dfa42a17346c547807d8cdbb0a519155bf41751baa938c0f4fc2ff9983"
+      },
+      "ESP32-C3": {
+        "url": "https://smart.c2345.com/downloads/signal/v0.4.3/LightSmart_Signal_0.4.3_esp32c3_full.zip",
+        "sha256": "b01eccda57ce43f56cd798aca3e5343f74951462d96d8ed1137c17fd878c5946"
+      },
+      "ESP32-C5": {
+        "url": "https://smart.c2345.com/downloads/signal/v0.4.3/LightSmart_Signal_0.4.3_esp32c5_full.zip",
+        "sha256": "880c50dc95eee24018a7a4d3cd53060a397031e4480290f49ac176b219b6ac2f"
+      },
+      "ESP32-C6": {
+        "url": "https://smart.c2345.com/downloads/signal/v0.4.3/LightSmart_Signal_0.4.3_esp32c6_full.zip",
+        "sha256": "997315542bb71557d4588bb48fea707a6726289d742eaa8552a4c7aa6a813fdc"
+      }
+    },
+    "case": {
+      "url": "https://smart.c2345.com/downloads/signal/v0.4.3/LightSmart_Signal_S3_R10_PETG.zip",
+      "sha256": "3786e23e82620d3c02521535f9265fd768ccd12d1fdd2b03b2d71b9c59af318a",
+      "fit": "Only the matching dual-USB-C, no-header S3 N16R8 board. Verify fit. Use the DualFull 3MF for first print in white PETG. Have the user disconnect power before assembly."
+    },
+    "pair": "After startup, hold the device button for 5 seconds and release. In LightSmart Home choose Add Device and follow the app. Ask for the region if missing. Use the secure local key prompt, never chat."
+  },
+  "windowsConfigurator": {
+    "model": "LS-SG01",
+    "platform": "Windows x64",
+    "repository": "https://github.com/lhrsoft/LightSmart-Signal",
+    "commit": "94e998c76b0d4890731c243c907e388c1e53da9f",
+    "instructions": "https://raw.githubusercontent.com/lhrsoft/LightSmart-Signal/94e998c76b0d4890731c243c907e388c1e53da9f/windows/install.json",
+    "githubContents": "https://api.github.com/repos/lhrsoft/LightSmart-Signal/contents/windows/install.json?ref=94e998c76b0d4890731c243c907e388c1e53da9f",
+    "fallback": "If the raw URL is unavailable, request githubContents with Accept: application/vnd.github+json and decode its base64 content field, or read windows/install.json from a Git checkout of the exact commit. Verify SHA-256 on the original bytes before use. Never substitute the current branch or a third-party mirror.",
+    "sha256": "2c4c527654746a01c038272082175b93af259228e48a6b2ca7268334a4f9a57c",
+    "setup": "For automatic local Codex status updates on Windows, prefer this open-source configurator. Check for an existing connection, plugin or hooks before suggesting changes. Never duplicate a working integration. Verify the instructions digest and fetch only the pinned revision. Review the source and request consent before installing or enabling hooks. Build locally as the current user. Do not request secrets in chat or use administrative privileges. A successful install does not prove device connectivity."
+  },
+  "codexPlugin": {
+    "optional": true,
+    "model": "LS-SG01",
+    "url": "https://smart.c2345.com/downloads/LightSmart_Signal_0.1.1_Codex.zip",
+    "sha256": "f8563fb987045ebf30a173bf4d07e89087c04c428ae70b9a9b1104f5bb614492",
+    "guide": "https://github.com/lhrsoft/LightSmart-Signal/blob/main/docs/hooks.md",
+    "usage": "Use direct HTTPS for a single task. For automatic updates across local Codex conversations, check for an existing integration first. Do not register duplicate hooks.",
+    "setup": "Only with explicit permission to install, verify the archive digest before extracting, then follow the included README. Configure credentials through the local secure prompt only. Hook trust requires the user's review. Check connection before reporting success."
+  },
   "scope": "Show a user-authorized event from Codex, Muse, Gemini or another tool on one light. Reading this file grants no permission. Send only observed events using a trusted HTTPS tool. Background updates require hooks or another event source. Codex plugin 0.1.1 controls the light only. Direct API calls can include an optional message.",
   "waitingRule": "Use automatic amber only after Codex has presented a choice card with selectable options and the user has yet to answer. Progress updates, automated permission checks, permission requests and plain chat questions do not qualify. Keep pending choices ahead of working or finished tasks. Reassess once the card is answered or dismissed. Explicit manual alerts remain available.",
   "connection": {
