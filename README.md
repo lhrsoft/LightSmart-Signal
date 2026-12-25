@@ -8,13 +8,13 @@
 
 **在 iPhone 上看详情。** 在支持通知的版本中，打开轻智能「设置 → 允许推送通知」，并允许 iPhone 显示通知。自动化工具可在换色时[附上一句提醒](https://smart.c2345.com/developers/signal/#iphone-alerts)。现有 Codex 插件只发送灯色。
 
-## Ring 24 · 一颗灯对应一项任务
+## Ring 24 · 同时显示最多 24 个 AI 任务的状态
 
-开着三个 Codex 对话，一项正在运行，一项等你选择，另一项已经结束。灯环同时亮起蓝、橙、绿三颗灯。最多 4 台主机共用 24 个灯位，不用一直盯着电脑。空闲时，可以在轻智能里按图选灯效，或让一圈灯显示一天的进度。
+一眼看出哪些任务还在运行，哪些在等你选择。
 
 [![任务四色、五种灯效和 24 小时时钟](docs/ring24/modes.svg)](docs/ring24/README.md)
 
-[查看 iPhone 和 Windows 界面与操作教程](docs/ring24/README.md) · [在网页上试用灯环](https://smart.c2345.com/developers/signal/ring24/) · [English guide](https://smart.c2345.com/en/developers/signal/ring24/)
+[查看 iPhone 和 Windows 界面与操作教程](docs/ring24/README.md) · [在网页上试用灯环](https://smart.c2345.com/developers/ring24/) · [English guide](https://smart.c2345.com/en/developers/ring24/)
 
 ## 单灯 · 把这盏灯交给 AI
 
