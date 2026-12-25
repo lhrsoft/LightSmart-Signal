@@ -1,0 +1,290 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Name="Root"
+ Width="812" Height="464" TextElement.FontFamily="Segoe UI, Microsoft YaHei UI" TextElement.FontSize="14" TextElement.Foreground="#152744"
+ TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale" UseLayoutRounding="True">
+ <Grid.Resources>
+  <SolidColorBrush x:Key="Ink" Color="#132844"/>
+  <SolidColorBrush x:Key="Blue" Color="#126BE8"/>
+  <SolidColorBrush x:Key="Muted" Color="#526783"/>
+  <Style TargetType="TextBlock">
+   <Setter Property="TextWrapping" Value="Wrap"/>
+   <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style x:Key="Sub" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+   <Setter Property="Foreground" Value="{StaticResource Muted}"/><Setter Property="FontSize" Value="13"/>
+  </Style>
+  <Style x:Key="Number" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+   <Setter Property="Width" Value="25"/><Setter Property="Foreground" Value="#97500D"/><Setter Property="FontWeight" Value="Bold"/>
+  </Style>
+  <Style x:Key="Title" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+   <Setter Property="FontSize" Value="25"/><Setter Property="FontWeight" Value="Bold"/>
+  </Style>
+  <Style x:Key="Label" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+   <Setter Property="FontSize" Value="15"/><Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+  <Style TargetType="Button">
+   <Setter Property="Background" Value="{StaticResource Blue}"/><Setter Property="Foreground" Value="White"/>
+   <Setter Property="Cursor" Value="Hand"/><Setter Property="Height" Value="46"/>
+   <Setter Property="FontSize" Value="15"/><Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Template">
+    <Setter.Value><ControlTemplate TargetType="Button">
+     <Border Background="{TemplateBinding Background}" x:Name="Surface" CornerRadius="23" Padding="{TemplateBinding Padding}">
+      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Opacity" Value="0.84"/></Trigger>
+      <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Opacity" Value="0.67"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value="0.55"/></Trigger>
+      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderThickness" Value="2"/><Setter TargetName="Surface" Property="BorderBrush" Value="#76ACF6"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value>
+   </Setter>
+  </Style>
+  <Style x:Key="Link" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="#1064CE"/>
+   <Setter Property="FontSize" Value="13"/><Setter Property="Height" Value="30"/><Setter Property="Padding" Value="5,0"/>
+  </Style>
+  <Style TargetType="RadioButton">
+   <Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="14"/>
+   <Setter Property="Foreground" Value="#415677"/><Setter Property="Background" Value="Transparent"/>
+   <Setter Property="Template"><Setter.Value>
+    <ControlTemplate TargetType="RadioButton">
+     <Border x:Name="BG" CornerRadius="10" Background="{TemplateBinding Background}" BorderThickness="1" BorderBrush="Transparent">
+      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="BG" Property="Background" Value="#90FFFFFF"/></Trigger>
+      <Trigger Property="IsChecked" Value="True">
+       <Setter TargetName="BG" Property="Background" Value="White"/><Setter TargetName="BG" Property="BorderBrush" Value="#D5E3F7"/>
+       <Setter Property="Foreground" Value="#095FCA"/><Setter Property="FontWeight" Value="SemiBold"/>
+      </Trigger>
+      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="BG" Property="BorderBrush" Value="#297DE6"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value></Setter>
+  </Style>
+ </Grid.Resources>
+ <Grid.Background>
+  <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.9"><GradientStop Color="#E7F1FF"/><GradientStop Color="#F0F5FD" Offset="0.65"/><GradientStop Color="#EBF0FB" Offset="1"/></LinearGradientBrush>
+ </Grid.Background>
+ <Rectangle>
+  <Rectangle.Fill><RadialGradientBrush Center=".155,.365" GradientOrigin=".155,.365" RadiusX=".37" RadiusY=".48"><GradientStop Color="#CBEAFD"/><GradientStop Color="#00E7F3FF" Offset="1"/></RadialGradientBrush></Rectangle.Fill>
+ </Rectangle>
+ <Rectangle>
+  <Rectangle.Fill><RadialGradientBrush Center=".26,1" GradientOrigin=".26,1" RadiusX=".5" RadiusY=".6"><GradientStop Color="#E4E4FF"/><GradientStop Color="#00EFF4FF" Offset="1"/></RadialGradientBrush></Rectangle.Fill>
+ </Rectangle>
+ <Grid Width="330" HorizontalAlignment="Left">
+  <StackPanel Orientation="Horizontal" Height="40" Margin="30,28,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+   <Border Width="38" Height="38" CornerRadius="9" x:Name="Brand"/>
+   <TextBlock Margin="11,0,0,0" Text="轻智能" FontWeight="Bold" FontSize="19"/>
+   <Border Width="1" Height="16" Background="#AFBFD6" Margin="13,0"/>
+   <TextBlock Text="Codex 状态灯" FontSize="15" Foreground="#405777" FontWeight="Medium"/>
+  </StackPanel>
+  <Viewbox Width="302" Height="201" Margin="0,77,0,0" VerticalAlignment="Top">
+   <Canvas Width="960" Height="640">
+    <Image x:Name="Product" Width="960" Height="640" RenderOptions.BitmapScalingMode="HighQuality">
+     <Image.Effect><DropShadowEffect BlurRadius="57" ShadowDepth="40" Direction="285" Color="#355688" Opacity="0.26"/></Image.Effect>
+    </Image>
+    <Canvas x:Name="Diffuser" Visibility="Hidden">
+     <Canvas.RenderTransform><MatrixTransform Matrix="0.826,-0.308,0.563,0.452,325.85,280.5"/></Canvas.RenderTransform>
+     <Rectangle x:Name="Glow" Canvas.Left="-101" Canvas.Top="-36" Width="202" Height="72" RadiusX="36" RadiusY="36" Fill="#298BFF">
+      <Rectangle.Effect><BlurEffect Radius="54"/></Rectangle.Effect>
+     </Rectangle>
+     <Rectangle x:Name="Lamp" Canvas.Left="-101" Canvas.Top="-36" Width="202" Height="72" RadiusX="36" RadiusY="36" Fill="#298BFF"/>
+    </Canvas>
+   </Canvas>
+  </Viewbox>
+  <StackPanel x:Name="TestArea" VerticalAlignment="Bottom" Margin="25,0,25,24" Visibility="Collapsed">
+   <TextBlock x:Name="ActionTitle" Text="点选状态试灯并通知手机" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="#254362" Margin="0,0,0,9"/>
+   <UniformGrid Rows="2" Columns="2" x:Name="Legend" Height="114"/>
+  </StackPanel>
+  <StackPanel x:Name="ProductCaption" VerticalAlignment="Top" Margin="20,293,20,0">
+   <TextBlock x:Name="ProductTitle" Text="开放灯" HorizontalAlignment="Center" FontWeight="Bold" FontSize="22"/>
+   <StackPanel x:Name="ProductIntro">
+    <TextBlock x:Name="ProductUse" Text="用灯色看 AI 工作状态" TextAlignment="Center" Margin="0,8,0,0" FontSize="15" FontWeight="SemiBold" Foreground="#254362"/>
+    <TextBlock x:Name="ProductBoard" Text="ESP32 开发板" Style="{StaticResource Sub}" TextAlignment="Center" Margin="0,12,0,0"/>
+    <TextBlock Style="{StaticResource Sub}" TextAlignment="Center" Margin="0,4,0,0" Text="固件和外壳开源，无需编程"/>
+   </StackPanel>
+  </StackPanel>
+ </Grid>
+ <Border Margin="330,24,24,24" Background="#F9FFFFFF" CornerRadius="24">
+  <Border.Effect><DropShadowEffect BlurRadius="27" ShadowDepth="5" Direction="290" Opacity=".08" Color="#405579"/></Border.Effect>
+ </Border>
+ <Grid Margin="359,47,53,45">
+  <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto" MinHeight="46"/></Grid.RowDefinitions>
+  <Grid>
+   <StackPanel x:Name="Form" Visibility="Collapsed">
+    <TextBlock Style="{StaticResource Title}" Height="35" x:Name="FormTitle" Text="连接开放灯"/>
+    <TextBlock x:Name="KeyPath" Style="{StaticResource Sub}" Margin="0,6,0,0" Text="轻智能 → 设置 → 开放 API → 创建或复制开发者 Key"/>
+    <Grid Margin="0,16,0,6">
+     <TextBlock Style="{StaticResource Label}" Text="App 地区"/>
+     <Border HorizontalAlignment="Right" Padding="3" Width="252" Height="39" CornerRadius="12" Background="#EFF3F9">
+      <UniformGrid Columns="2">
+       <RadioButton x:Name="China" IsChecked="True" GroupName="Region" Content="中国大陆"/>
+       <RadioButton x:Name="US" GroupName="Region" Content="美国"/>
+      </UniformGrid>
+     </Border>
+    </Grid>
+    <Grid Height="29">
+     <TextBlock Text="开发者 Key" Style="{StaticResource Label}"/>
+     <TextBlock x:Name="KeyPrivacy" Style="{StaticResource Sub}" FontSize="12" HorizontalAlignment="Right" Text="仅保存在本机，请勿发到聊天里"/>
+    </Grid>
+    <Border x:Name="KeyBorder" Margin="0,3,0,6" CornerRadius="11" BorderThickness="1.3" BorderBrush="#C7D5E8" Height="41" Background="#FAFCFF">
+     <Grid Margin="12,0,8,0">
+      <PasswordBox x:Name="Key" FontFamily="Consolas" FontSize="14" PasswordChar="●" VerticalContentAlignment="Center" BorderThickness="0" Background="Transparent" Padding="0" Margin="0,0,98,0" AutomationProperties.Name="开发者 Key"/>
+      <TextBlock x:Name="Hint" IsHitTestVisible="False" FontSize="13" Foreground="#6A7D99"/>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+       <Button Style="{StaticResource Link}" x:Name="ChangeKey" Content="更换" Visibility="Collapsed"/>
+       <Button Style="{StaticResource Link}" x:Name="Paste" Content="粘贴"/>
+      </StackPanel>
+     </Grid>
+    </Border>
+    <Grid Height="29">
+     <StackPanel Orientation="Horizontal">
+      <TextBlock Text="选择开放灯" Style="{StaticResource Label}"/>
+      <TextBlock x:Name="Found" Margin="9,1,0,0" Style="{StaticResource Sub}"/>
+     </StackPanel>
+     <Button Style="{StaticResource Link}" x:Name="Refresh" Content="刷新" HorizontalAlignment="Right" Margin="0,0,-4,0"/>
+    </Grid>
+    <Grid Height="42" Margin="0,3,0,7">
+     <ComboBox x:Name="Lights" AutomationProperties.Name="选择开放灯" MaxDropDownHeight="208" IsTextSearchEnabled="False">
+      <ComboBox.ItemTemplate>
+       <DataTemplate>
+        <Grid Height="34" Width="335">
+         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+         <TextBlock Text="{Binding label}" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding label}" Foreground="#193658" FontSize="14"/>
+         <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0">
+          <Ellipse Width="7" Height="7" Fill="{Binding tint}" Margin="0,0,5,0"/>
+          <TextBlock Text="{Binding stateText}" VerticalAlignment="Center" Foreground="{Binding tint}" FontSize="13"/>
+         </StackPanel>
+        </Grid>
+       </DataTemplate>
+      </ComboBox.ItemTemplate>
+      <ComboBox.ItemContainerStyle>
+       <Style TargetType="ComboBoxItem">
+        <Setter Property="Padding" Value="11,3"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="AutomationProperties.Name" Value="{Binding label}"/>
+       </Style>
+      </ComboBox.ItemContainerStyle>
+      <ComboBox.Template>
+       <ControlTemplate TargetType="ComboBox">
+        <Grid>
+         <ToggleButton Focusable="False" Cursor="Hand" IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" ClickMode="Press">
+          <ToggleButton.Template>
+           <ControlTemplate TargetType="ToggleButton">
+            <Border x:Name="ListBorder" BorderThickness="1.3" BorderBrush="#C7D5E8" CornerRadius="11" Background="#FAFCFF">
+             <Path HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0" Stroke="#57728F" StrokeThickness="1.7" Data="M 0,0 L 5,5 L 10,0"/>
+            </Border>
+            <ControlTemplate.Triggers>
+             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ListBorder" Property="BorderBrush" Value="#126BE8"/></Trigger>
+             <Trigger Property="IsChecked" Value="True"><Setter TargetName="ListBorder" Property="BorderBrush" Value="#126BE8"/></Trigger>
+            </ControlTemplate.Triggers>
+           </ControlTemplate>
+          </ToggleButton.Template>
+         </ToggleButton>
+         <ContentPresenter IsHitTestVisible="False" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" HorizontalAlignment="Left" Margin="13,0,31,0" VerticalAlignment="Center"/>
+         <Popup x:Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
+          <Border Background="White" CornerRadius="11" Margin="0,3" Padding="3" BorderThickness="1" BorderBrush="#CBDCF3" Width="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
+           <ScrollViewer CanContentScroll="True" MaxHeight="{TemplateBinding MaxDropDownHeight}" VerticalScrollBarVisibility="Auto"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>
+          </Border>
+         </Popup>
+        </Grid>
+       </ControlTemplate>
+      </ComboBox.Template>
+     </ComboBox>
+     <TextBlock x:Name="LampHint" Style="{StaticResource Sub}" IsHitTestVisible="False" Text="填好 Key 后自动查找" Margin="13,0,30,0"/>
+    </Grid>
+   </StackPanel>
+   <Grid x:Name="Guide" Visibility="Collapsed">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="46"/></Grid.RowDefinitions>
+    <StackPanel>
+     <Grid Height="36">
+      <StackPanel Orientation="Horizontal">
+       <TextBlock Style="{StaticResource Title}" x:Name="DeviceTitle" MaxWidth="218" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+       <Border x:Name="SavedBadge" CornerRadius="12" Height="24" Margin="11,2,0,0" Padding="10,0" Background="#E3F7F0">
+        <TextBlock x:Name="SavedText" Text="已配置" Foreground="#08785D" FontSize="12" FontWeight="SemiBold"/>
+       </Border>
+      </StackPanel>
+      <Button Style="{StaticResource Link}" x:Name="Edit" Content="修改连接" HorizontalAlignment="Right" Margin="0,0,-4,0"/>
+     </Grid>
+     <StackPanel Orientation="Horizontal" Margin="0,9,0,0">
+      <TextBlock Text="开发者 Key" Style="{StaticResource Sub}"/>
+      <TextBlock x:Name="GuideKey" FontFamily="Consolas" Margin="12,1,0,0" FontSize="14" Foreground="#465C7A"/>
+     </StackPanel>
+    </StackPanel>
+    <Border x:Name="LivePanel" Grid.Row="1" CornerRadius="16" Padding="14,10" Background="#F2F6FD" Margin="0,19,0,4" Visibility="Collapsed">
+     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Stretch">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+       <Grid Width="28" Height="28" Margin="0,1,10,0">
+        <Ellipse x:Name="LiveHalo" Fill="#758AA4" Opacity=".15"/>
+        <Ellipse x:Name="LiveDot" Width="15" Height="15" Fill="#758AA4"/>
+       </Grid>
+       <TextBlock x:Name="LiveTitle" FontWeight="Bold" FontSize="22" Text="正在读取灯光" AutomationProperties.LiveSetting="Polite"/>
+      </StackPanel>
+      <TextBlock x:Name="LiveMode" TextAlignment="Center" FontSize="15" Margin="0,7,0,0" Foreground="#395573" AutomationProperties.LiveSetting="Polite"/>
+      <Border Height="1" Background="#1D476481" Margin="14,17,14,13"/>
+      <TextBlock x:Name="CloseTip" TextAlignment="Center" Style="{StaticResource Sub}" Text="关闭配置器或重启电脑后，仍会自动联动。"/>
+     </StackPanel>
+    </Border>
+    <Border x:Name="StatusPanel" Grid.Row="1" CornerRadius="16" Padding="18,12" Background="#F2F6FD" Margin="0,19,0,4">
+     <StackPanel VerticalAlignment="Center">
+      <StackPanel x:Name="StatusHeading" Orientation="Horizontal">
+       <Border x:Name="StatusBadge" Background="#4677AF" Height="24" Width="24" CornerRadius="24">
+        <TextBlock x:Name="StatusSymbol" Text="…" FontFamily="Segoe UI Symbol" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center"/>
+       </Border>
+       <TextBlock x:Name="StatusTitle" Text="正在检查自动变色" FontSize="18" FontWeight="Bold" Margin="10,0,0,0" AutomationProperties.LiveSetting="Polite"/>
+      </StackPanel>
+      <TextBlock x:Name="StatusMessage" Style="{StaticResource Sub}" FontSize="14" LineHeight="23" Margin="0,13,0,0" Visibility="Collapsed"/>
+      <Button x:Name="CopyRequest" Content="复制接入指令" HorizontalAlignment="Left" Style="{StaticResource Link}" Margin="-4,8,0,0" Visibility="Collapsed"/>
+      <StackPanel x:Name="Steps" Visibility="Collapsed" Margin="0,11,0,0">
+       <StackPanel Orientation="Horizontal" Height="32">
+        <TextBlock Style="{StaticResource Number}" Text="1"/>
+        <TextBlock>打开 Codex，进入 <Bold>设置 → 钩子</Bold></TextBlock>
+       </StackPanel>
+       <StackPanel Orientation="Horizontal" Height="32">
+        <TextBlock Style="{StaticResource Number}" Text="2"/>
+        <TextBlock>点 <Bold>用户配置</Bold> 右侧的 </TextBlock>
+        <Border CornerRadius="6" Background="#FFE3AE" Padding="8,0" Height="25">
+         <TextBlock x:Name="ReviewLabel" FontSize="15" FontWeight="Bold" Foreground="#803800"/>
+        </Border>
+       </StackPanel>
+       <StackPanel Orientation="Horizontal" Height="32">
+        <TextBlock Style="{StaticResource Number}" Text="3"/>
+        <TextBlock x:Name="StepAction"/>
+        <Border CornerRadius="6" Background="#FFE3AE" Padding="8,0" Height="25">
+         <TextBlock x:Name="TrustLabel" FontSize="15" FontWeight="Bold" Foreground="#803800"/>
+        </Border>
+       </StackPanel>
+      </StackPanel>
+     </StackPanel>
+    </Border>
+    <Grid Grid.Row="2" Margin="-4,0,-4,5">
+     <Button x:Name="SeeEvents" Content="查看联动详情 ›" HorizontalAlignment="Left" Style="{StaticResource Link}"/>
+     <Button x:Name="RefreshTrust" Content="重新检查" HorizontalAlignment="Right" Style="{StaticResource Link}"/>
+    </Grid>
+   </Grid>
+   <StackPanel x:Name="Details" Visibility="Collapsed">
+    <Grid>
+     <TextBlock Style="{StaticResource Title}" Text="联动详情"/>
+     <TextBlock x:Name="Count" Foreground="#126BE8" HorizontalAlignment="Right" FontWeight="SemiBold"/>
+    </Grid>
+    <TextBlock Style="{StaticResource Sub}" Margin="0,10,0,5" Text="请核对轻智能命令后再信任。"/>
+    <Border CornerRadius="8" Background="#EFF5FE" Padding="10,7">
+     <TextBlock FontFamily="Consolas" Text="LightSmart/Signal/app/__main__.py --hook" Foreground="#294D7D"/>
+    </Border>
+    <UniformGrid Rows="6" Height="190" x:Name="EventList" Margin="0,6,0,0"/>
+   </StackPanel>
+   <StackPanel x:Name="Error" Visibility="Collapsed">
+    <TextBlock Style="{StaticResource Title}" Text="暂时无法读取配置"/>
+   </StackPanel>
+   <TextBlock x:Name="Note" VerticalAlignment="Bottom" Height="43" LineHeight="19" Style="{StaticResource Sub}" AutomationProperties.LiveSetting="Polite"/>
+  </Grid>
+  <StackPanel Grid.Row="1" x:Name="Receipt" Visibility="Collapsed" VerticalAlignment="Center">
+   <TextBlock x:Name="Outcome" FontSize="14" Foreground="#435E7C" LineHeight="21" AutomationProperties.LiveSetting="Polite"/>
+   <TextBlock x:Name="Remedy" Visibility="Collapsed" Style="{StaticResource Sub}" LineHeight="20" TextWrapping="Wrap"/>
+  </StackPanel>
+  <DockPanel Grid.Row="1" x:Name="Actions">
+   <Button x:Name="Back" DockPanel.Dock="Left" Width="96" Margin="0,0,12,0" Content="返回" Foreground="#52627B" Background="#EAF0F7" Visibility="Collapsed"/>
+   <Button x:Name="Primary" Content="正在读取配置…" IsDefault="True"/>
+  </DockPanel>
+ </Grid>
+</Grid>

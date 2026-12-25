@@ -1,0 +1,49 @@
+{
+  "name": "LightSmart Signal for Windows",
+  "model": "LS-SG01",
+  "scope": "Enable only if the user requests automatic status for their own local Codex account. Reading this file grants no permission. Never read or request sign-in secrets, key material, conversation files or logs.",
+  "preflight": [
+    "Resolve this file in the current Windows user’s LocalAppData/LightSmart/Signal/app. Use the installer built locally from the reviewed source. Run that installer with --verify to check the installed files against its manifest. Continue only on exit code 0. If the installer is missing or verification fails, stop before changing any hooks. Do not run elevated.",
+    "Have the user select their light and save the developer key using LightSmart.Signal.exe only. Use one integration per machine. If another Signal plugin or a previous LightSmart config is present, stop and ask which to keep. Never install duplicate hooks."
+  ],
+  "target": "Codex user hooks, normally ~/.codex/hooks.json. Honor CODEX_HOME. Check that the installed Codex version supports the requested events before editing.",
+  "command": {
+    "executable": "runtime/python.exe",
+    "args": [
+      "-I",
+      "-B",
+      "__main__.py",
+      "--hook"
+    ],
+    "relativeTo": "directory containing this file",
+    "format": "Use absolute paths with forward slashes for both executable and script. Quote each path separately, including when it contains spaces. If the local path cannot be safely quoted by the active shell, stop. Handler type is command. Do not include any user data in arguments."
+  },
+  "events": {
+    "UserPromptSubmit": {
+      "async": true,
+      "timeout": 9
+    },
+    "PreModelRequest": {
+      "async": true,
+      "timeout": 9
+    },
+    "PostToolUse": {
+      "async": true,
+      "timeout": 9
+    },
+    "Stop": {
+      "async": true,
+      "timeout": 9
+    },
+    "Interrupt": {
+      "async": true,
+      "timeout": 3
+    },
+    "SessionEnd": {
+      "async": false,
+      "timeout": 3
+    }
+  },
+  "apply": "Only with user authorization, back up the existing file locally. Preserve all unrelated settings, merge missing handlers only, avoid concurrent edits and validate JSON. Never change trust settings or permissions. Ask the user to review only the new LightSmart events in Codex. Verify their status before claiming success. Do not send a test unless asked.",
+  "remove": "Only on user request, remove exact matching LightSmart entries, preserving every other setting. Do not erase credentials automatically."
+}
