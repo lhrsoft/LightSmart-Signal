@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="360" viewBox="0 0 1140 360" role="img" aria-labelledby="title desc">
+  <title id="title">第一代开放灯 LS-SG01 与 Codex 和 iPhone 联动</title>
+  <desc id="desc">Codex 询问深色模式的背景颜色时，桌上的单灯亮起橙色呼吸灯，iPhone 同时收到这个问题。</desc>
+  <defs>
+    <linearGradient id="silver" x2="0" y2="1">
+      <stop stop-color="#abb4c1"/><stop offset=".42" stop-color="#f4f6f9"/><stop offset="1" stop-color="#8c98a9"/>
+    </linearGradient>
+    <linearGradient id="case">
+      <stop stop-color="#acb1b9"/><stop offset=".025" stop-color="#d3d7dd"/>
+      <stop offset=".22" stop-color="#b9bfc8"/><stop offset=".25" stop-color="#9ca3ae"/>
+      <stop offset=".3" stop-color="#b4bac4"/><stop offset=".94" stop-color="#ced3dc"/><stop offset="1" stop-color="#afb6c0"/>
+    </linearGradient>
+    <linearGradient id="lid" x1="0" y1="0" x2=".7" y2="1">
+      <stop stop-color="#fff"/><stop offset=".55" stop-color="#f2f4f8"/><stop offset="1" stop-color="#dfe4ec"/>
+    </linearGradient>
+    <linearGradient id="key" x2="0" y2="1">
+      <stop stop-color="#fff"/><stop offset="1" stop-color="#e4e8ee"/>
+    </linearGradient>
+    <linearGradient id="wallpaper" x1=".75" y1="0" x2=".2" y2="1">
+      <stop stop-color="#1a346e"/><stop offset=".48" stop-color="#587cd6"/>
+      <stop offset=".73" stop-color="#b5d9ff"/><stop offset="1" stop-color="#5e80ca"/>
+    </linearGradient>
+    <filter id="blur" x="-70%" y="-150%" width="240%" height="400%">
+      <feGaussianBlur stdDeviation="19"/>
+    </filter>
+    <filter id="shadow" x="-25%" y="-50%" width="150%" height="200%">
+      <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#233c62" flood-opacity=".17"/>
+    </filter>
+    <clipPath id="phone"><rect x="794" y="20" width="326" height="320" rx="20"/></clipPath>
+  </defs>
+  <rect width="1140" height="360" rx="21" fill="#edf3fb"/>
+  <g font-family="Helvetica Neue, Arial, PingFang SC, Microsoft YaHei, sans-serif" fill="#182e4c">
+    <g fill="#fff">
+      <rect x="20" y="20" width="326" height="320" rx="20"/>
+      <rect x="360" y="20" width="420" height="320" rx="20"/>
+      <rect x="794" y="20" width="326" height="320" rx="20"/>
+    </g>
+    <g font-size="24" font-weight="600" text-anchor="middle">
+      <text x="183" y="62">Codex 等待选择</text>
+      <text x="570" y="62">橙灯呼吸</text>
+      <text x="957" y="62">iPhone 通知</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="48" y="101" width="270" height="185" rx="13" fill="#20232a" stroke="#9da5af" stroke-width="2"/>
+      <rect x="54" y="107" width="258" height="171" rx="8" fill="#fff"/>
+      <path d="M48 282H318L332 287Q331 297 318 297H48Q35 297 34 287Z" fill="url(#silver)"/>
+      <path d="M160 287H206Q206 291 201 291H165Q160 291 160 287" fill="#8e95a2"/>
+    </g>
+    <g fill="#242831" font-size="16">
+      <circle cx="68" cy="122" r="4" fill="#ff6059"/><circle cx="80" cy="122" r="4" fill="#ffbd44"/>
+      <circle cx="92" cy="122" r="4" fill="#28c840"/>
+      <text x="108" y="127" font-weight="600">Codex</text>
+      <path d="M282 116h16v12h-16z M286 119l3 3-3 3m5 0h4" fill="none" stroke="#717886" stroke-width="1.4" stroke-linejoin="round"/>
+      <rect x="125" y="141" width="174" height="32" rx="16" fill="#f1f3f6"/>
+      <text x="212" y="163" text-anchor="middle">给首页添加深色模式</text>
+      <rect x="67" y="185" width="232" height="79" rx="12" fill="#fff9f1" stroke="#ffce95"/>
+      <text x="83" y="214" font-size="18" font-weight="600">深色模式用哪种背景？</text>
+      <g fill="none" stroke="#dc7400" stroke-width="1.5">
+        <circle cx="91" cy="240" r="7"/><circle cx="191" cy="240" r="7"/>
+      </g>
+      <text x="106" y="246">深灰</text><text x="206" y="246">纯黑</text>
+    </g>
+    <!-- LS-SG01 R10 dual USB-C case, full diffuser. Same 960 x 640 projection as the product page. -->
+    <g transform="translate(371 69) scale(.41)">
+      <path d="M100 396L680 178 860 326 290 548Z" fill="#1e334c" opacity=".25" transform="translate(2 32)" filter="url(#blur)"/>
+      <path d="M84 301L886 224V339Q886 354 861 363L314 565Q285 576 260 558L96 429Q84 419 84 407Z" fill="url(#case)"/>
+      <path d="M84 301Q84 287 106 279L653 74Q684 62 709 81L875 210Q900 234 863 247L317 450Q285 463 258 442L96 316Q84 307 84 301" fill="url(#key)" stroke="#d5dbe3" stroke-width="2"/>
+      <path d="M94 297Q94 287 111 281L657 78Q683 68 705 85L870 214Q888 229 860 239L313 441Q286 451 264 434L103 310Q94 303 94 297" fill="url(#lid)"/>
+      <g transform="matrix(1 .787 0 1 108 359)">
+        <rect width="138" height="43" rx="3" fill="#343842"/>
+        <g stroke="#919ba9" stroke-width="5" fill="#454e5a">
+          <rect x="5" y="6" width="59" height="31" rx="14"/>
+          <rect x="74" y="6" width="59" height="31" rx="14"/>
+        </g>
+        <path d="M16 22H53M85 22H122" stroke="#929caa" stroke-width="6" stroke-linecap="round"/>
+      </g>
+      <g transform="matrix(.563 .452 -.826 .308 0 0)" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" fill="#595f68">
+        <text transform="translate(638 185)" font-size="40">LightSmart</text>
+        <text transform="translate(692 -261)" font-size="33">HOLD</text>
+        <text transform="translate(692 -218)" font-size="38">PAIR</text>
+      </g>
+      <ellipse cx="481" cy="303" rx="62" ry="41" fill="#454a52" opacity=".35" filter="url(#blur)"/>
+      <ellipse cx="481" cy="300" rx="50" ry="28" fill="#848992"/>
+      <ellipse cx="481" cy="291" rx="49" ry="27" fill="url(#key)" stroke="#d3d7df" stroke-width="2"/>
+      <g transform="translate(325.85 280.5) matrix(.826 -.308 .563 .452 0 0)">
+        <rect x="-115" y="-53" width="230" height="106" rx="53" fill="#ff8600" opacity=".5" filter="url(#blur)"/>
+        <rect x="-101" y="-36" width="202" height="72" rx="36" fill="#ffae38"/>
+      </g>
+    </g>
+    <g clip-path="url(#phone)">
+      <rect x="850" y="87" width="214" height="432" rx="36" fill="#11141a" stroke="#989fab" stroke-width="3"/>
+      <rect x="857" y="94" width="200" height="418" rx="30" fill="url(#wallpaper)"/>
+      <rect x="924" y="102" width="66" height="18" rx="9" fill="#090b11"/>
+      <circle cx="980" cy="111" r="4" fill="#202c45"/>
+      <text x="957" y="180" fill="#fff" text-anchor="middle" font-size="56" font-weight="600" letter-spacing="-2">9:41</text>
+      <rect x="825" y="198" width="264" height="114" rx="22" fill="#f6f9ff" filter="url(#shadow)"/>
+      <rect x="842" y="211" width="28" height="28" rx="7" fill="#fff" stroke="#e7edf5"/>
+      <path transform="translate(842 211) scale(.7)" d="m9 9 22 11M9 18l22 11M9 27l11 5" fill="none" stroke="#0879ff" stroke-width="5" stroke-linecap="round"/>
+      <text x="878" y="231" font-size="16" font-weight="550">轻智能</text>
+      <text x="1070" y="231" font-size="15" text-anchor="end" fill="#5d7087">现在</text>
+      <text x="843" y="264" font-size="20" font-weight="600">开放灯</text>
+      <text x="843" y="291" font-size="19">深色模式用哪种背景？</text>
+    </g>
+  </g>
+</svg>

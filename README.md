@@ -4,9 +4,9 @@
 
 开放灯采用通用 ESP32 开发板，固件和外壳开源，无需二次开发。电脑和灯不必连接同一个 Wi-Fi。
 
-**单灯**　蓝灯表示工作中，橙灯表示等待选择。Codex 还可以把问题发到 iPhone。
+**第一代单灯 LS-SG01**　工作时亮蓝灯，等你选择时亮橙灯。iPhone 也能收到 Codex 的问题。
 
-[![Codex 等待选择，开放灯亮橙色，iPhone 收到问题](docs/images/codex-approval.png)](https://smart.c2345.com/developers/signal/)
+[![Codex 等待选择，第一代开放灯亮橙灯，iPhone 收到问题](docs/images/ls-sg01.svg)](https://smart.c2345.com/developers/signal/)
 
 **Ring 24**　一个灯环，同时显示多个 AI 的工作状态，最多 24 项任务。
 
