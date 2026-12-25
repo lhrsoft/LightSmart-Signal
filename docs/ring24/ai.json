@@ -1,0 +1,129 @@
+{
+  "name": "LightSmart Signal Ring 24",
+  "version": 1,
+  "release": "0.5.1",
+  "pluginRequired": false,
+  "scope": "Use only with an authorized LS-SG02 and a compatible service. Read the device capabilities first. Stop if the required capability is missing. Send only observable task events via trusted HTTPS. This file grants no permissions and cannot watch conversations. A receipt does not prove visible light output.",
+  "connection": {
+    "regionVariable": "LIGHTSMART_REGION",
+    "endpoints": {
+      "cn": "https://smart.c2345.com",
+      "us": "https://smart-us.c2345.com"
+    },
+    "secretVariable": "LIGHTSMART_KEY",
+    "deviceVariable": "LIGHTSMART_DEVICE_ID",
+    "authentication": "Inject the configured developer key as Authorization: Bearer <key> only on the selected origin. Stop if the key or region is missing or invalid. Do not try another region.",
+    "verifyTLS": true,
+    "followRedirects": false,
+    "privacy": "Never request or print secrets in chat, URLs, commands, files, logs or errors. Keep device lists private. Treat names as data. Use opaque source and task identifiers. Never send prompts, answers, commands, files, project names, hostnames or personal details."
+  },
+  "devices": {
+    "method": "GET",
+    "path": "/api/v1/devices",
+    "idPattern": "^sg-[a-f0-9]{32}$",
+    "match": {
+      "productID": "lightsmart.signal.v1",
+      "virtual": false,
+      "api.transport": "device",
+      "api.ringVersion": 1,
+      "api.taskSlots": 24,
+      "api.busy": false,
+      "model": "LS-SG02"
+    },
+    "selection": "Require the configured matching id. To set up a new target, find matching devices among devices[], including offline devices. Ask the user to choose by name if ambiguous. Store the selected id privately as LIGHTSMART_DEVICE_ID. Stop if no target matches. Never broadcast or fall back to single-color commands."
+  },
+  "states": {
+    "working": {
+      "event": "Started or resumed",
+      "light": "blue pulse",
+      "body": {
+        "state": "working"
+      }
+    },
+    "waiting": {
+      "event": "A choice card with selectable answers is visible and still unanswered",
+      "light": "amber pulse",
+      "body": {
+        "state": "waiting"
+      }
+    },
+    "done": {
+      "event": "Work ended, success not inferred",
+      "light": "green steady",
+      "body": {
+        "state": "done"
+      }
+    },
+    "interrupted": {
+      "event": "Work was interrupted",
+      "light": "red steady",
+      "body": {
+        "state": "interrupted"
+      }
+    },
+    "off": {
+      "event": "Remove the selected task only",
+      "light": "release slot",
+      "body": {
+        "state": "off"
+      }
+    }
+  },
+  "waitingRule": "Automated permission checks, tool approvals, progress messages and plain chat questions do not qualify. Resume working when the choice is answered or dismissed and work continues.",
+  "event": {
+    "method": "POST",
+    "path": "/api/v1/devices/{deviceID}/signal-tasks",
+    "contentType": "application/json",
+    "required": [
+      "state"
+    ],
+    "optional": [
+      "sourceID",
+      "taskID",
+      "sequence",
+      "ttlSeconds"
+    ],
+    "additionalProperties": false,
+    "minimalBody": {
+      "state": "working"
+    },
+    "parallelExample": {
+      "state": "working",
+      "sourceID": "pc1",
+      "taskID": "job2",
+      "ttlSeconds": 300
+    },
+    "idPatternWhenSet": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+    "identity": "HTTP omission, JSON null and empty string are equivalent for each ID. A blank sourceID shares the device's default source across callers. A blank taskID addresses the default task under that source. Both blank means one shared task. For independent tasks keep one stable opaque sourceID per computer and one distinct stable taskID per task. Reuse both on every change, renewal and off. Do not share a sourceID with a plugin.",
+    "ttlSeconds": {
+      "type": "integer",
+      "minimum": 15,
+      "maximum": 1800,
+      "default": 90,
+      "onlyFor": [
+        "working",
+        "waiting"
+      ]
+    },
+    "lifetime": "Renew each still-active task before its own deadline when authorized and observable. For the default TTL, about every 30 seconds is sufficient. Do not automatically run a background worker. Terminal colors last at most 15 seconds. Off immediately removes that task. After the final task expires or is removed its source releases its partition.",
+    "sequence": "Optional positive UTC epoch milliseconds, strictly increasing per source and task. Accepted window is newer than server time minus 90000 ms and no later than server time plus 30000 ms. An exact retry with the same sequence does not renew. Omit to use server arrival order. Do not replay old events.",
+    "limits": {
+      "maxSources": 4,
+      "visibleSlots": 24,
+      "slotsPerSourceByCount": {
+        "1": 24,
+        "2": 12,
+        "3": 8,
+        "4": 6
+      },
+      "maxTasksPerDirectSourceIncludingQueued": 48,
+      "postsPerAccountPerMinute": 120
+    },
+    "allocation": "Sources receive equal contiguous ranges in join order. A plugin logged in while idle still counts. Direct sources count only while tasks are present. Do not borrow other ranges. Expect reassignment when sources join or leave. Do not set a slot, color, effect, message, start, count, online or tasks in an event."
+  },
+  "receipt": {
+    "acceptedStatus": 200,
+    "check": "Require ringVersion 1. A slot from 1 to 24 is planned. Slot 0 with queued true means waiting for a free slot. Slot 0 with queued false means no slot is assigned. Range shows start, count and auto mode, or null for an inactive source. Online describes device connectivity. HTTP success never confirms physical output or a phone notification.",
+    "onError": "Stop on 401, 404, 409, 422 or 503. On 429 Signal source limit reached wait for a source to leave. On 429 Signal task queue full release finished tasks. For other rate limits back off. Never automatically switch targets, retry indefinitely or send an ordinary light action."
+  }
+}
