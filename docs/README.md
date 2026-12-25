@@ -1,5 +1,7 @@
 # 开放灯资料
 
+[Ring 24 灯环 · 主机分配、五种灯效和时钟](ring24/README.md)
+
 [使用说明](../README.md) · [固件 0.4.3](https://github.com/lhrsoft/LightSmart-Signal/releases/tag/v0.4.3) · [R10 双盖外壳与装配](../hardware/PRINT.md) · [Codex 插件安装、颜色与排错](hooks.md)
 
 ## 板型核对

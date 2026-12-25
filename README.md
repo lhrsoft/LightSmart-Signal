@@ -8,7 +8,15 @@
 
 **在 iPhone 上看详情。** 在支持通知的版本中，打开轻智能「设置 → 允许推送通知」，并允许 iPhone 显示通知。自动化工具可在换色时[附上一句提醒](https://smart.c2345.com/developers/signal/#iphone-alerts)。现有 Codex 插件只发送灯色。
 
-## 把这盏灯交给 AI
+## Ring 24 · 一颗灯对应一项任务
+
+开着三个 Codex 对话，一项正在运行，一项等你选择，另一项已经结束。灯环同时亮起蓝、橙、绿三颗灯。最多 4 台主机共用 24 个灯位，不用一直盯着电脑。空闲时，可以在轻智能里按图选灯效，或让一圈灯显示一天的进度。
+
+[![任务四色、五种灯效和 24 小时时钟](docs/ring24/modes.svg)](docs/ring24/README.md)
+
+[查看 iPhone 和 Windows 界面与操作教程](docs/ring24/README.md) · [在网页上试用灯环](https://smart.c2345.com/developers/signal/ring24/) · [English guide](https://smart.c2345.com/en/developers/signal/ring24/)
+
+## 单灯 · 把这盏灯交给 AI
 
 1. **配对。** 新灯通电后，长按配网键 5 秒再松开。看到蓝灯缓慢呼吸后，3 分钟内在轻智能「添加设备」中选「开放灯」，选择开发板，确认蓝灯后连接 Wi-Fi。无需等待开机灯效结束。
 2. **复制 Key。** 打开「设置 → 开放 API → 创建开发者 Key」，确认后点「复制」。已有 Key 直接复制。剪贴板仅限这台 iPhone，2 分钟后失效。跨设备可用自己的加密密码管理器转存。
@@ -20,7 +28,7 @@
 
 本机 Codex 可选用 [LightSmart Signal 0.1.1 插件](docs/hooks.md)。多任务时，**等待选择**优先。权限检查和普通聊天不会触发橙灯。
 
-## 自己做一盏
+## 自己做一盏单灯（LS-SG01）
 
 给空白开发板下载[对应芯片的 0.4.3 固件](https://github.com/lhrsoft/LightSmart-Signal/releases/tag/v0.4.3)。收到提醒时，短按配网键熄灯，再按一下恢复刚才的颜色、亮度和灯效。
 
