@@ -4,13 +4,13 @@
 
 开放灯采用通用 ESP32 开发板，固件和外壳开源，无需二次开发。电脑和灯不必连接同一个 Wi-Fi。
 
-**单灯 LS-SG01**　工作时亮蓝灯，等你选择时亮橙灯。iPhone 也能收到 Codex 的问题。
+**开放灯 LS-SG01 · 用灯色显示 AI 工作状态**
 
-[![Codex 等待选择，开放灯亮橙灯，iPhone 收到问题](https://cdn.jsdelivr.net/gh/lhrsoft/LightSmart-Signal@f8eaf456807078fb588c9c81d7cd104e9fe366c6/docs/images/ls-sg01.svg)](https://smart.c2345.com/developers/signal/)
+[![Codex 等待选择，开放灯 LS-SG01 亮橙灯，iPhone 收到问题](https://cdn.jsdelivr.net/gh/lhrsoft/LightSmart-Signal@f8eaf456807078fb588c9c81d7cd104e9fe366c6/docs/images/ls-sg01.svg)](https://smart.c2345.com/developers/signal/)
 
-**Ring 24**　一个灯环，同时显示多个 AI 的工作状态，最多 24 项任务。
+**开放灯 LS-SG02 · 同时查看多个 AI，最多 24 个任务**
 
-[![Ring 24 同时显示多项任务的状态](https://cdn.jsdelivr.net/gh/lhrsoft/LightSmart-Signal@845b7621198af6b1fee4fcf45faba8e61d56d60c/docs/ring24/modes.svg)](https://smart.c2345.com/developers/ring24/)
+[![开放灯 LS-SG02 的任务、灯效和时钟模式](https://cdn.jsdelivr.net/gh/lhrsoft/LightSmart-Signal@845b7621198af6b1fee4fcf45faba8e61d56d60c/docs/ring24/modes.svg)](https://smart.c2345.com/developers/ring24/)
 
 ## 获取设备 ID 与密钥
 
@@ -21,6 +21,6 @@
 
 ## AI 接入
 
-Codex 可按接入文件为单灯烧录固件、安装 Windows 配置器。
+Codex 可按接入文件为开放灯 LS-SG01 烧录固件、安装 Windows 配置器。
 
-[单灯](https://smart.c2345.com/developers/signal/ai.json) · [Ring 24](https://smart.c2345.com/developers/ring24/ai.json) · [Windows 配置器源码](windows/README.md)
+[开放灯 LS-SG01](https://smart.c2345.com/developers/signal/ai.json) · [开放灯 LS-SG02](https://smart.c2345.com/developers/ring24/ai.json) · [Windows 配置器源码](windows/README.md)
