@@ -4,9 +4,9 @@
 
 开放灯采用通用 ESP32 开发板，固件和外壳开源，无需二次开发。电脑和灯不必连接同一个 Wi-Fi。
 
-**第一代单灯 LS-SG01**　工作时亮蓝灯，等你选择时亮橙灯。iPhone 也能收到 Codex 的问题。
+**单灯 LS-SG01**　工作时亮蓝灯，等你选择时亮橙灯。iPhone 也能收到 Codex 的问题。
 
-[![Codex 等待选择，第一代开放灯亮橙灯，iPhone 收到问题](https://cdn.jsdelivr.net/gh/lhrsoft/LightSmart-Signal@845b7621198af6b1fee4fcf45faba8e61d56d60c/docs/images/ls-sg01.svg)](https://smart.c2345.com/developers/signal/)
+[![Codex 等待选择，开放灯亮橙灯，iPhone 收到问题](https://cdn.jsdelivr.net/gh/lhrsoft/LightSmart-Signal@f8eaf456807078fb588c9c81d7cd104e9fe366c6/docs/images/ls-sg01.svg)](https://smart.c2345.com/developers/signal/)
 
 **Ring 24**　一个灯环，同时显示多个 AI 的工作状态，最多 24 项任务。
 
