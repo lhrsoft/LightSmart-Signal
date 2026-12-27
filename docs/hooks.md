@@ -4,6 +4,8 @@
 
 ## 启用前
 
+让 Codex 主动推送前，先确认使用哪盏灯。单灯和灯环一起列出，包含离线设备。重名时按型号和尾号区分。未确认、离线或目标不匹配时停止发送。选择 Ring 24 时改用[双型号 Windows 配置器](../windows/README.md)或[灯环接口](ring24/ai.json)，不要使用单灯插件。
+
 1. 核对是否已有联动，避免重复注册。获得用户明确授权后，从 `ai.json` 的 `codexPlugin.url` 下载，核对 `sha256`，再解压到固定目录并保留 `.agents`。具体安装命令见压缩包中的 `README.md`。
 2. 确认 Codex CLI 支持插件，且运行环境可通过 `python` 启动 Python 3.10 或更高版本。在解压目录运行 `python -I -B plugins/lightsmart-signal --demo` 做离线检查。
 3. 已配置时先运行 `python -I -B plugins/lightsmart-signal --check`。首次配置由用户在本机通过 `--configure` 输入[设备 ID 和开发者 Key](https://smart.c2345.com/developers/signal/#developer-key)。地区以轻智能「设置 → 地区」为准。Windows 和 macOS 可用 Python 的 `keyring` 将凭据保存在系统凭据管理器。不要在聊天、命令行、代码或日志中传递密钥。

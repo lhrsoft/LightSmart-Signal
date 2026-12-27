@@ -8,9 +8,9 @@
 
 [![Codex 等待选择，开放灯 LS-SG01 亮橙灯，iPhone 收到问题](https://cdn.jsdelivr.net/gh/lhrsoft/LightSmart-Signal@f8eaf456807078fb588c9c81d7cd104e9fe366c6/docs/images/ls-sg01.svg)](https://smart.c2345.com/developers/signal/)
 
-**开放灯 LS-SG02 · 同时查看多个 AI，最多 24 个任务**
+**开放灯 Ring 24 LS-SG02 · 同时查看多个 AI，最多 24 个任务**
 
-[![开放灯 LS-SG02 的任务、灯效和时钟模式](https://cdn.jsdelivr.net/gh/lhrsoft/LightSmart-Signal@845b7621198af6b1fee4fcf45faba8e61d56d60c/docs/ring24/modes.svg)](https://smart.c2345.com/developers/ring24/)
+[![Windows 配置器显示 Ring 24 的任务灯色和本机灯位](https://cdn.jsdelivr.net/gh/lhrsoft/LightSmart-Signal@1d2411624fb06c87b5a5b9a4350d185fbafc8305/docs/ring24/windows.png)](https://smart.c2345.com/developers/ring24/)
 
 ## 获取设备 ID 与密钥
 
@@ -21,6 +21,8 @@
 
 ## AI 接入
 
-Codex 可按接入文件为开放灯 LS-SG01 烧录固件、安装 Windows 配置器。
+在[单灯指南](https://smart.c2345.com/developers/signal/)或[Ring 24 指南](https://smart.c2345.com/developers/ring24/)点「复制接入指令」，粘贴到 Codex。Windows 配置器支持两种设备。
 
-[开放灯 LS-SG01](https://smart.c2345.com/developers/signal/ai.json) · [开放灯 LS-SG02](https://smart.c2345.com/developers/ring24/ai.json) · [Windows 配置器源码](windows/README.md)
+**先选灯，再推送。** Codex 主动推送前会请你确认目标。账号有多盏灯时，按名称和型号选一盏，重名再核对尾号。离线时暂停，不会改发到另一盏。要切换设备，打开配置器，点「更换设备」。
+
+[单灯接入文件](https://smart.c2345.com/developers/signal/ai.json) · [灯环接入文件](https://smart.c2345.com/developers/ring24/ai.json) · [Windows 配置器源码](windows/README.md)

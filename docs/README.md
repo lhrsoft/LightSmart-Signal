@@ -3,6 +3,7 @@
 | 用途 | 资料 |
 | --- | --- |
 | 查看 AI 状态 | [单灯](../README.md) · [Ring 24](ring24/README.md) |
+| Windows 连接与换灯 | [选择接收 Codex 状态的灯](../windows/README.md) |
 | AI 接入 | [单灯接口](ai.json) · [灯环接口](ring24/ai.json) |
 | 制作单灯 | [烧录与配对](setup.md) · [外壳打印与装配](../hardware/PRINT.md) |
 | 维护 | [单灯固件](../firmware/README.md) · [Codex 事件](hooks.md) |
