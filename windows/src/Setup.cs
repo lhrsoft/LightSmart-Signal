@@ -22,7 +22,7 @@ using System.Runtime.InteropServices;
 
 [assembly:AssemblyTitle("轻智能 · Codex 状态灯")]
 [assembly:AssemblyProduct("轻智能")]
-[assembly:AssemblyVersion("1.5.1.0")]
+[assembly:AssemblyVersion("1.6.0.0")]
 
 partial class LiveState {
     public string phase {get;set;}
@@ -42,6 +42,8 @@ class SignalChoice {
     public string name {get;set;}
     public string state {get;set;}
     public bool phone {get;set;}
+    public string singleId {get;set;}
+    public string key {get{return singleId==null?id:id+"+"+singleId;}}
     public string label {get;set;}
     public string stateText {get{return state=="ready"?"在线":state=="offline"?"离线":state=="pending"?"设置中":"需升级";}}
     public string tint {get{return state=="ready"?"#08785D":state=="offline"?"#718399":"#9C590B";}}
@@ -49,6 +51,8 @@ class SignalChoice {
 
 class ConfigResult {
     public int trialSlot {get;set;}
+    public string singleId {get;set;}
+    public string singleResult {get;set;}
     public string selection {get;set;}
     public bool choose {get;set;}
     public bool ring {get;set;}
@@ -77,7 +81,7 @@ partial class Setup {
     int generation, subscription;
     bool closed;
     LiveState latest;
-    string page="", lastRegion="cn", savedId="", mask="", lastChoice="";
+    string page="", lastRegion="cn", savedId="", singleId="", mask="", lastChoice="";
     int lookup, titleRequest;
     bool replacing, suppress;
     ComboBox lights;
@@ -109,10 +113,11 @@ partial class Setup {
     string Region(){return R("US").IsChecked==true?"us":"cn";}
     bool UseSaved(){return stored && Region()==lastRegion && !replacing && key.Password.Length==0 && mask.Length>0;}
     void Saved(ConfigResult r){
-        bool changed=savedId!=r.savedId || lastRegion!=r.region || mask!=r.maskedKey || isRing!=r.ring;
+        bool changed=singleId!=(r.singleId??"") || savedId!=r.savedId || lastRegion!=r.region || mask!=r.maskedKey || isRing!=r.ring;
         if(changed){
             latest=null;
             Light(-1);
+            singleId=r.singleId??"";
             isRing=r.ring;
             ClearRing();
             Feedback("");
@@ -124,7 +129,7 @@ partial class Setup {
         if(changed){
             ++titleRequest;
             // 设备名只用于展示，始终用完整 ID 匹配。断网时用型号和当前设备尾号。
-            DeviceName((isRing?"Ring 24":"开放灯")+(savedId.Length>=4?" · "+savedId.Substring(savedId.Length-4).ToUpperInvariant():""));
+            DeviceName(singleId!=""?"开放灯 01 + Ring 24":(isRing?"Ring 24":"开放灯")+(savedId.Length>=4?" · "+savedId.Substring(savedId.Length-4).ToUpperInvariant():""));
             if(stored && page!="Form")ReadDeviceName();
         }
         if(page=="Guide")ProductMode(isRing);
@@ -143,13 +148,21 @@ partial class Setup {
     }
     void ApplyNames(int ticket,ConfigResult result){
         if(closed||ticket!=titleRequest||result.result!="ok"||result.lights==null||
-           result.region!=lastRegion||result.savedId!=savedId||result.maskedKey!=mask)return;
+           result.region!=lastRegion||result.savedId!=savedId||(result.singleId??"")!=singleId||result.maskedKey!=mask)return;
         if(result.choose && page=="Guide" && !busy){
             ResetInput();Go("Form");
             return;
         }
         var matches=result.lights.Where(item=>item.id==savedId&&item.ring==isRing).ToArray();
-        if(matches.Length==1)DeviceName(DeviceLabel(matches[0],result.lights));
+        if(matches.Length==1){
+            var single=result.lights.SingleOrDefault(item=>item.id==singleId&&!item.ring);
+            if(single!=null)PairTitle(DeviceLabel(single,result.lights)+" + "+DeviceLabel(matches[0],result.lights));
+            else if(singleId=="")DeviceName(DeviceLabel(matches[0],result.lights));
+        }
+    }
+    void PairTitle(string description){
+        DeviceName("开放灯 01 + Ring 24");
+        Text("DeviceTitle").ToolTip=description;
     }
     static string DeviceLabel(SignalChoice item,SignalChoice[] list){
         if(!list.Any(v=>v.id!=item.id && v.name==item.name))return item.name;
@@ -200,29 +213,38 @@ partial class Setup {
         foreach(var entry in list){
             string label=DeviceLabel(entry,list);
             string model=entry.ring?"Ring 24":"单灯";
-            entry.label=(entry.id==savedId && UseSaved()?"当前 · ":"")+model+" · "+label;
+            entry.label=(entry.id==savedId && singleId=="" && UseSaved()?"当前 · ":"")+model+" · "+label;
         }
-        lights.ItemsSource=list;lights.IsEnabled=true;
-        var selected=list.FirstOrDefault(v=>v.id==previous);
+        var options=new List<SignalChoice>(list);
+        foreach(var ring in list.Where(v=>v.ring)){
+            foreach(var lamp in list.Where(v=>!v.ring)){
+                bool current=UseSaved() && ring.id==savedId && lamp.id==singleId;
+                options.Add(new SignalChoice {ring=true,id=ring.id,singleId=lamp.id,
+                    state=ring.state=="ready"?lamp.state:ring.state,
+                    label=(current?"当前 · ":"")+"双灯 · "+DeviceLabel(lamp,list)+" + "+DeviceLabel(ring,list)});
+            }
+        }
+        lights.ItemsSource=options.ToArray();lights.IsEnabled=true;
+        var selected=options.FirstOrDefault(v=>v.key==previous);
         if(selected==null && list.Length==1 && previous=="" && (!UseSaved() || list[0].id==savedId))
             selected=list[0];
         if(selected!=null)lights.SelectedItem=selected;
         else{
             primary.IsEnabled=false;
             Text("LampHint").Text="请选择接收 Codex 状态的灯";
-            Tell("只向你确认的这盏灯同步。离线时不会自动换灯。");
+            Tell(options.Count>list.Length?"选「双灯」可同时使用开放灯 01 和 Ring 24。":"只向你确认的灯同步。离线时不会自动换灯。");
         }
     }
     void Selected(){
         var item=lights.SelectedItem as SignalChoice;
         if(item==null||page!="Form"||busy)return;
-        lastChoice=item.id;
-        primary.Content="确认使用这盏灯";
+        lastChoice=item.key;
+        primary.Content=item.singleId!=null?"确认同时使用两盏灯":"确认使用这盏灯";
         Show("LampHint",false);
         primary.IsEnabled=item.state=="ready";
         ProductMode(item.ring);
         if(!primary.IsEnabled)Tell(item.ring&&item.state=="unsupported"?"请在轻智能更新灯环固件。":Explain(item.state),Error);
-        else Tell(item.ring?"确认后切回 AI 状态，每个任务占一颗灯。":"这盏灯将显示本机 Codex 的工作状态。");
+        else Tell(item.singleId!=null?"01 显示汇总状态，Ring 24 切回 AI，每个任务一颗灯。":item.ring?"确认后切回 AI 状态，每个任务占一颗灯。":"这盏灯将显示本机 Codex 的工作状态。");
     }
     async void Discover(bool refresh){
         if(page!="Form"||busy)return;
@@ -395,7 +417,7 @@ partial class Setup {
         if(preview || closed || !stored || page!="Guide")return;
         string id=savedId,region=lastRegion;
         var json=new JavaScriptSerializer();
-        string expected=json.Serialize(new{deviceId=id,region=region,ring=isRing});
+        string expected=json.Serialize(new{deviceId=id,region=region,ring=isRing,singleId=singleId});
         int failures=0;
         while(!closed && ticket==subscription && page=="Guide"){
             try{
@@ -562,7 +584,7 @@ partial class Setup {
             RedirectStandardInput=true, RedirectStandardOutput=true, RedirectStandardError=true
         };
     }
-    ConfigResult Call(string op,string val,string region,bool useSaved=false,string deviceId="",string state="",string selection="",bool ring=false){
+    ConfigResult Call(string op,string val,string region,bool useSaved=false,string deviceId="",string state="",string selection="",bool ring=false,string selectedSingle=""){
         if(preview) return new ConfigResult{result="service",trusted=-1,enabled=-1};
         var json=new JavaScriptSerializer();
         try{
@@ -570,7 +592,7 @@ partial class Setup {
             using(var proc=Process.Start(info)){
                 Task<string> output=proc.StandardOutput.ReadToEndAsync();
                 proc.StandardError.ReadToEndAsync();
-                proc.StandardInput.WriteLine(json.Serialize(new {region=region,key=val,useSaved=useSaved,deviceId=deviceId,selection=selection,ring=ring,notify=op=="test",state=state}));
+                proc.StandardInput.WriteLine(json.Serialize(new {region=region,key=val,useSaved=useSaved,deviceId=deviceId,selection=selection,ring=ring,singleId=op=="save"?selectedSingle:singleId,notify=op=="test",state=state}));
                 proc.StandardInput.Close();
                 if(!proc.WaitForExit(op=="trust"?33000:53000)){
                     try{proc.Kill();}catch{}
@@ -656,14 +678,17 @@ partial class Setup {
         if(String.IsNullOrEmpty(selection)){Tell(Explain("choose_device"),Error);return;}
         ++generation;++lookup;checking=false;
         Busy(true,"正在连接…");Tell("");
-        ConfigResult answer=await Task.Run(()=>Call("save",input,region,reuse,id,"",selection,item.ring));
+        ConfigResult answer=await Task.Run(()=>Call("save",input,region,reuse,id,"",selection,item.ring,item.singleId??""));
         input=null;Busy(false,"");
-        if(answer.result=="saved" && answer.stored && answer.savedId==id){
-            Saved(answer);++titleRequest;DeviceName(DeviceLabel(item,(SignalChoice[])lights.ItemsSource));ResetInput();
+        if(answer.result=="saved" && answer.stored && answer.savedId==id && (answer.singleId??"")== (item.singleId??"")){
+            Saved(answer);++titleRequest;
+            if(item.singleId!=null)PairTitle(item.label);
+            else DeviceName(DeviceLabel(item,((SignalChoice[])lights.ItemsSource).Where(v=>v.singleId==null).ToArray()));
+            ResetInput();
             Feedback(isRing?"正在获取本机灯位…":"已连接",Green);
             Go("Guide");Check();return;
         }
-        primary.Content="确认使用这盏灯";
+        primary.Content=item.singleId!=null?"确认同时使用两盏灯":"确认使用这盏灯";
         if(answer.result=="choose_device"){lastChoice="";EmptyList("请刷新设备列表");Btn("Refresh").IsEnabled=true;}
         Tell(Explain(answer.result),Error);
     }

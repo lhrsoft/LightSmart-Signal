@@ -41,15 +41,36 @@ def check_key(region, key):
     if not isinstance(region, str) or region not in HOSTS or not isinstance(key, str) or not KEY.fullmatch(key):
         raise Problem('bad_key')
 
-def valid(region, key, device, model=None):
+def valid(region, key, device, model=None, single=None):
     check_key(region, key)
     if not isinstance(device, str) or not SIGNAL_ID.fullmatch(device):
         raise Problem('wrong_device')
     if model is not None:
         if model!='LS-SG02':
             raise Problem('wrong_device')
+        if single is not None:
+            if not isinstance(single,str) or not SIGNAL_ID.fullmatch(single) or single==device:
+                raise Problem('wrong_device')
+            return region,key,device,model,single
         return region, key, device, model
+    if single is not None:
+        raise Problem('wrong_device')
     return region, key, device
+
+
+def single_config(cfg):
+    # 老凭据为三项或四项。双灯在 Ring 配置最后追加已确认的单灯 ID。
+    if len(cfg)==5:
+        return (*cfg[:2],cfg[4])
+    if len(cfg)!=3:
+        raise Problem('wrong_device')
+    return cfg
+
+
+def targets(cfg):
+    if len(cfg)==5:
+        return cfg[:4],single_config(cfg)
+    return (cfg,)
 
 def load(metadata=None, *, allow_ring=False):
     ptr = c.POINTER(Credential)()
@@ -60,9 +81,7 @@ def load(metadata=None, *, allow_ring=False):
         if metadata is not None:
             metadata['vault'] = (obj.written.dwHighDateTime << 32) | obj.written.dwLowDateTime
         cfg=valid(*json.loads(c.string_at(obj.data, obj.size).decode('utf-16-le')))
-        if not allow_ring and len(cfg)!=3:
-            raise Problem('wrong_device')
-        return cfg
+        return cfg if allow_ring else single_config(cfg)
     finally:
         adv.CredFree(ptr)
 
@@ -167,7 +186,8 @@ def remember_choice(cfg, lights):
 
 
 def needs_choice(cfg, lights):
-    if not any(x['id'] == cfg[2] and bool(x.get('ring')) == (len(cfg)==4) for x in lights):
+    available={(x['id'],bool(x.get('ring'))) for x in lights}
+    if any((target[2],len(target)==4) not in available for target in targets(cfg)):
         return True
     if len(lights) == 1:
         return False
@@ -183,12 +203,15 @@ def needs_choice(cfg, lights):
 def authorize(cfg):
     # 每次实际发送前复查。旧配置遇到多灯或增减设备须重新确认，不回退到第一盏。
     lights = discover(*cfg[:2], check_server=False, timeout=1.6)
-    if needs_choice(cfg, lights):
+    confirmed=load(allow_ring=True)
+    if cfg not in targets(confirmed) and cfg!=confirmed:
+        raise Problem('wrong_device')
+    if needs_choice(confirmed, lights):
         raise Problem('choose_device')
     lamp = next(x for x in lights if x['id'] == cfg[2])
     if lamp['state'] != 'ready':
         raise Problem(lamp['state'])
-    if load(allow_ring=True) != cfg:
+    if load(allow_ring=True) != confirmed:
         raise Problem('wrong_device')
 
 
@@ -265,8 +288,9 @@ if __name__=='__main__':
     elif sys.argv[1:]==['--check']:
         try:
             cfg=load(allow_ring=True)
-            match,light=identify(*cfg[:3])
-            print(light['state'] if match==cfg else 'wrong_device')
+            lights=discover(*cfg[:2],check_server=False)
+            if needs_choice(cfg,lights):raise Problem('choose_device')
+            print(' '.join(identify(*item[:3],lights)[1]['state'] for item in targets(cfg)))
         except Problem as exc:
             print(str(exc))
         except Exception:

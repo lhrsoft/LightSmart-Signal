@@ -191,10 +191,11 @@ def serve():
     expected = json.loads(sys.stdin.buffer.readline(512))
     meta = {}
     cfg = device.load(meta,allow_ring=True)
-    if (cfg[0],cfg[2],len(cfg)==4) != (expected.get('region'), expected.get('deviceId'), expected.get('ring') is True):
+    if (cfg[0],cfg[2],len(cfg)>=4,cfg[4] if len(cfg)==5 else '') != (
+            expected.get('region'),expected.get('deviceId'),expected.get('ring') is True,expected.get('singleId') or ''):
         print('{"result":"changed"}', flush=True)
         return
-    if len(cfg)==4:
+    if len(cfg)>=4:
         import ring_desktop
         return ring_desktop.observe(cfg)
     del cfg

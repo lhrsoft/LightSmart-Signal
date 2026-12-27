@@ -11,7 +11,7 @@ import ring_client as ring
 
 
 def settings(cfg):
-    if len(cfg)!=4 or cfg[3]!='LS-SG02':
+    if len(cfg)<4 or cfg[3]!='LS-SG02':
         raise device.Problem('wrong_device')
     return ring.Settings(cfg[0],cfg[2],cfg[1])
 
@@ -134,9 +134,9 @@ def toggle(cfg,enabled):
 def switch(old,cfg,plan):
     if device.load(allow_ring=True)!=cfg:raise device.Problem('wrong_device')
     with closing(ring.database()) as db:
-        if old and len(old)==4 and old[:3:2]!=cfg[:3:2]:
+        if old and len(old)>=4 and (len(cfg)==3 or old[:3:2]!=cfg[:3:2]):
             ring.disconnect(db,settings(old),time.time())
-        if len(cfg)==4:
+        if len(cfg)>=4:
             connect(db,cfg,plan)
 
 

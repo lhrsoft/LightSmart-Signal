@@ -216,7 +216,9 @@ def credentials(values, old):
 
 def describe(cfg, out, verified):
     region, key, identifier = device.valid(*cfg)[:3]
-    if len(cfg)==4:out['ring']=True
+    if len(cfg)==5:out['singleId']=cfg[4]
+    else:out.pop('singleId',None)
+    if len(cfg)>=4:out['ring']=True
     else:out.pop('ring',None)
     out.update(stored=True, region=region, tested=verified, savedId=identifier,
                maskedKey=key[:10] + '********' + key[-4:])
@@ -256,21 +258,29 @@ def configure(action, values, old, out):
     if action == 'save':
         if values.get('selection') != device.selection(lights) or values.get('ring') is not (len(cfg)==4):
             raise device.Problem('choose_device')
+        other=values.get('singleId','')
+        if other!='':
+            single,second=device.identify(region,key,other,lights)
+            if len(cfg)!=4 or len(single)!=3:
+                raise device.Problem('wrong_device')
+            if second['state']!='ready':
+                raise device.Problem(second['state'])
+            cfg=device.valid(*cfg,other)
     elif action == 'connect' or device.needs_choice(cfg, lights):
         raise device.Problem('choose_device')
     if lamp['state'] != 'ready':
         raise device.Problem(lamp['state'])
-    if len(cfg)==4 and action!='save':
+    if len(cfg)>=4 and action!='save':
         raise device.Problem('wrong_device')
     if action == 'save':
-        if len(cfg)==4:
+        if len(cfg)>=4:
             import ring_desktop
             plan=ring_desktop.read_plan(cfg)[0]
         persist(cfg, old)
         device.remember_choice(cfg, lights)
-        if len(cfg)==4 or old and len(old)==4:
+        if len(cfg)>=4 or old and len(old)>=4:
             import ring_desktop
-            ring_desktop.switch(old,cfg,plan if len(cfg)==4 else None)
+            ring_desktop.switch(old,cfg,plan if len(cfg)>=4 else None)
         describe(cfg, out, old == cfg and out['tested'])
         if old != cfg:
             record_trial(device.STATE / 'activity.sqlite', None)
@@ -304,7 +314,8 @@ def run(action, values):
             out['choose'] = bool(old and values.get('useSaved') and device.needs_choice(old, out['lights']))
             out['result'] = 'ok'
         elif action in ('pause','join','trial','resume_tasks'):
-            if (not old or len(old)!=4 or old[2]!=values.get('deviceId')
+            if (not old or len(old)<4 or old[2]!=values.get('deviceId')
+                    or (old[4] if len(old)==5 else '')!=values.get('singleId','')
                     or old[0]!=values.get('region') or saved()!=old):
                 raise device.Problem('wrong_device')
             import ring_desktop
@@ -312,6 +323,17 @@ def run(action, values):
                 state=values.get('state')
                 if action=='trial' and (not isinstance(state,str) or state not in device.STATES):
                     raise device.Problem('bad_state')
+                if action=='trial' and len(old)==5:
+                    # 试灯不重复发送手机通知。单灯反馈与灯环空闲灯位回执分开显示。
+                    try:
+                        receipt={}
+                        out['singleResult']=device.send(device.single_config(old),state,wait=True,receipt=receipt)
+                        if out['singleResult']=='device_applied':
+                            record_trial(device.STATE / 'activity.sqlite',state,receipt['stamp'],receipt['action'])
+                    except device.Problem as e:
+                        out['singleResult']=str(e) if str(e) in PROBLEMS else 'network'
+                    except Exception:
+                        out['singleResult']='network'
                 out['trialSlot']=ring_desktop.trial(old,'resume' if action=='resume_tasks' else state)
                 out['result']='resumed' if action=='resume_tasks' else 'trial' if out['trialSlot'] else 'occupied'
             else:

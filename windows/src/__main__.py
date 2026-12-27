@@ -1,4 +1,4 @@
-"""用用户级 Codex 事件控制一盏状态灯。不读会话文件，不返回权限决定。"""
+"""用同一组 Codex 事件驱动已确认的单灯、灯环或双灯。不读会话文件，不返回权限决定。"""
 import hashlib
 import json
 from contextlib import closing
@@ -311,6 +311,20 @@ def status():
                     last=row[0] if row else 'no_events',time=int(row[1]) if row else 0,
                     result=row[2] if row else None)
 
+def route_hook(cfg,event):
+    # 两种灯各自聚合。灯环使用本地任务队列，单灯只发送一次汇总和手机提醒。
+    if len(cfg)>=4:
+        try:
+            import ring_desktop
+            ring_desktop.handle(cfg,event)
+        except Exception:
+            if len(cfg)==4:raise
+    if len(cfg)!=4:
+        dispatch(event)
+        import resume
+        resume.ensure()
+
+
 if __name__=='__main__':
     if sys.argv[1:]==['--hook']:
         try:
@@ -318,14 +332,7 @@ if __name__=='__main__':
             if len(raw)<=4*1024*1024:
                 event=json.loads(raw)
                 if event.get('hook_event_name') in EVENTS:
-                    cfg=device.load(allow_ring=True)
-                    if len(cfg)==4:
-                        import ring_desktop
-                        ring_desktop.handle(cfg,event)
-                    else:
-                        dispatch(event)
-                        import resume
-                        resume.ensure()
+                    route_hook(device.load(allow_ring=True),event)
         except Exception:
             pass
         print('{}')

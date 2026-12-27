@@ -99,7 +99,7 @@ def target(settings):
 
 def load_settings():
     cfg=device.load(allow_ring=True)
-    if len(cfg)!=4:
+    if len(cfg)<4:
         raise ValueError("No ring")
     return Settings(cfg[0],cfg[2],cfg[1])
 

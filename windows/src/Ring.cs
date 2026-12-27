@@ -117,12 +117,13 @@ partial class Setup {
         ClearTrial();
         int ticket=notice;
         ringNotice=true;
+        string single=singleId==""||index<0?"":answer.singleResult=="device_applied"?"01 已确认，":answer.singleResult=="queued"?"01 等待确认，":"01 未确认，";
         if(answer.result=="trial" && index>=0 && answer.trialSlot>=1 && answer.trialSlot<=24){
             highlighted=index;trialSlot=answer.trialSlot;
-            Feedback("已发送「"+names[index]+"」至 "+trialSlot+" 号灯，约 8 秒后结束。",PrimaryColor);
+            Feedback(single+"已发送「"+names[index]+"」至 "+trialSlot+" 号灯，约 8 秒后结束。",PrimaryColor);
         }else if(answer.result=="resumed")Feedback("已切回 AI 状态，空闲时灯环熄灭。",Green);
-        else if(answer.result=="occupied")Feedback("已恢复 AI 状态，本机灯位已满，未试灯。");
-        else Feedback(Explain(answer.result),Error);
+        else if(answer.result=="occupied")Feedback(single+"灯环已恢复 AI 状态，灯位已满。");
+        else Feedback(single+Explain(answer.result),Error);
         await Task.Delay(highlighted>=0?8000:5500);
         if(ticket!=notice||closed||page!="Guide"||!isRing)return;
         ClearTrial();
@@ -163,10 +164,10 @@ partial class Setup {
             trialSlot<s.first || trialSlot>=s.first+s.count)))ClearTrial();
         var badge=Find<Border>("SavedBadge");
         badge.Background=Ink(!online?"#EEF2F6":"#E3F7F0");
-        Text("SavedText").Text=!valid?"待同步":online?"在线":"离线";
+        Text("SavedText").Text=!valid?"待同步":(singleId!=""?"灯环":"")+(online?"在线":"离线");
         Text("SavedText").Foreground=Ink(!online?Muted:Green);
         Show("Membership",valid && Find<Border>("RingPanel").Visibility==Visibility.Visible);
-        Btn("Membership").Content=s.joined?"断开本机":"连接本机";
+        Btn("Membership").Content=singleId!=""?(s.joined?"暂停灯环":"连接灯环"):(s.joined?"断开本机":"连接本机");
         int kind=Array.IndexOf(effects,s.mode);
         string mode=!valid?"暂时无法同步":kind<0?"AI 工作状态":effectTitles[kind];
         string detail="";
@@ -191,7 +192,7 @@ partial class Setup {
         bool manual=RingReady(s)&&s.mode!="tasks";
         Show("ResumeTasks",manual);
         Show("RingCloseTip",!manual&&valid&&s.joined&&s.allocation=="active");
-        Text("ActionTitle").Text=manual?"点选状态，切回 AI 并试灯 8 秒":"点选状态，用空闲灯位试灯 8 秒";
+        Text("ActionTitle").Text=singleId!=""?"点选状态同时试灯，灯环试亮 8 秒":manual?"点选状态，切回 AI 并试灯 8 秒":"点选状态，用空闲灯位试灯 8 秒";
         for(int i=0;i<4;i++){
             int count=valid?s.slots.Count(x=>x=='1'+i):0;
             counters[i].Text=valid?count.ToString():"—";
