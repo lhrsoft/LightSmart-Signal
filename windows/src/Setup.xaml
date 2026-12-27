@@ -91,18 +91,26 @@
      </Rectangle>
      <Rectangle x:Name="Lamp" Canvas.Left="-101" Canvas.Top="-36" Width="202" Height="72" RadiusX="36" RadiusY="36" Fill="#298BFF"/>
     </Canvas>
+    <Canvas x:Name="Ring" Width="960" Height="640" Visibility="Collapsed">
+     <Image x:Name="RingProduct" Width="960" Height="640" RenderOptions.BitmapScalingMode="HighQuality">
+      <Image.Effect><DropShadowEffect BlurRadius="54" ShadowDepth="28" Direction="278" Color="#355688" Opacity=".25"/></Image.Effect>
+     </Image>
+     <Canvas Width="960" Height="640" x:Name="Pixels" IsHitTestVisible="False">
+
+     </Canvas>
+    </Canvas>
    </Canvas>
   </Viewbox>
   <StackPanel x:Name="TestArea" VerticalAlignment="Bottom" Margin="25,0,25,24" Visibility="Collapsed">
-   <TextBlock x:Name="ActionTitle" Text="点选状态试灯并通知手机" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="#254362" Margin="0,0,0,9"/>
+   <TextBlock x:Name="ActionTitle" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="#254362" Margin="0,0,0,9"/>
    <UniformGrid Rows="2" Columns="2" x:Name="Legend" Height="114"/>
   </StackPanel>
   <StackPanel x:Name="ProductCaption" VerticalAlignment="Top" Margin="20,293,20,0">
    <TextBlock x:Name="ProductTitle" Text="开放灯" HorizontalAlignment="Center" FontWeight="Bold" FontSize="22"/>
    <StackPanel x:Name="ProductIntro">
-    <TextBlock x:Name="ProductUse" Text="用灯色看 AI 工作状态" TextAlignment="Center" Margin="0,8,0,0" FontSize="15" FontWeight="SemiBold" Foreground="#254362"/>
-    <TextBlock x:Name="ProductBoard" Text="ESP32 开发板" Style="{StaticResource Sub}" TextAlignment="Center" Margin="0,12,0,0"/>
-    <TextBlock Style="{StaticResource Sub}" TextAlignment="Center" Margin="0,4,0,0" Text="固件和外壳开源，无需编程"/>
+    <TextBlock x:Name="ProductUse" TextAlignment="Center" Margin="0,8,0,0" FontSize="15" FontWeight="SemiBold" Foreground="#254362"/>
+    <TextBlock x:Name="ProductBoard" Style="{StaticResource Sub}" TextAlignment="Center" Margin="0,12,0,0"/>
+    <TextBlock Style="{StaticResource Sub}" TextAlignment="Center" Margin="0,4,0,0" x:Name="ProductFeatures" Text="固件和外壳开源，无需二次开发"/>
    </StackPanel>
   </StackPanel>
  </Grid>
@@ -140,7 +148,7 @@
     </Border>
     <Grid Height="29">
      <StackPanel Orientation="Horizontal">
-      <TextBlock Text="选择开放灯" Style="{StaticResource Label}"/>
+      <TextBlock Text="接收状态的灯" Style="{StaticResource Label}"/>
       <TextBlock x:Name="Found" Margin="9,1,0,0" Style="{StaticResource Sub}"/>
      </StackPanel>
      <Button Style="{StaticResource Link}" x:Name="Refresh" Content="刷新" HorizontalAlignment="Right" Margin="0,0,-4,0"/>
@@ -204,7 +212,7 @@
         <TextBlock x:Name="SavedText" Text="已配置" Foreground="#08785D" FontSize="12" FontWeight="SemiBold"/>
        </Border>
       </StackPanel>
-      <Button Style="{StaticResource Link}" x:Name="Edit" Content="修改连接" HorizontalAlignment="Right" Margin="0,0,-4,0"/>
+      <Button Style="{StaticResource Link}" x:Name="Edit" Content="更换设备" HorizontalAlignment="Right" Margin="0,0,-4,0"/>
      </Grid>
      <StackPanel Orientation="Horizontal" Margin="0,9,0,0">
       <TextBlock Text="开发者 Key" Style="{StaticResource Sub}"/>
@@ -223,6 +231,24 @@
       <TextBlock x:Name="LiveMode" TextAlignment="Center" FontSize="15" Margin="0,7,0,0" Foreground="#395573" AutomationProperties.LiveSetting="Polite"/>
       <Border Height="1" Background="#1D476481" Margin="14,17,14,13"/>
       <TextBlock x:Name="CloseTip" TextAlignment="Center" Style="{StaticResource Sub}" Text="关闭配置器或重启电脑后，仍会自动联动。"/>
+     </StackPanel>
+    </Border>
+    <Border x:Name="RingPanel" Grid.Row="1" CornerRadius="16" Padding="18,10" Background="#EFF5FD" Margin="0,19,0,4" Visibility="Collapsed">
+     <StackPanel VerticalAlignment="Center">
+      <Grid>
+       <TextBlock x:Name="RingMode" FontWeight="Bold" FontSize="19" AutomationProperties.LiveSetting="Polite" Text="AI 工作状态"/>
+       <TextBlock x:Name="RingDetail" FontSize="16" Foreground="#33567E" HorizontalAlignment="Right"/>
+      </Grid>
+      <Border Height="1" Background="#1D476481" Margin="0,13,0,12"/>
+      <Grid>
+       <TextBlock FontSize="14" Foreground="#425D7C" Text="已连接的主机"/>
+       <TextBlock x:Name="Hosts" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Right" Text="—"/>
+      </Grid>
+      <Grid Margin="0,9,0,0">
+       <TextBlock FontSize="14" Foreground="#425D7C" Text="这台主机"/>
+       <TextBlock x:Name="Local" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Right" Text="—"/>
+      </Grid>
+      <TextBlock x:Name="RingCloseTip" Visibility="Collapsed" Margin="0,14,0,0" TextAlignment="Center" Style="{StaticResource Sub}" Text="{Binding Text, ElementName=CloseTip}"/>
      </StackPanel>
     </Border>
     <Border x:Name="StatusPanel" Grid.Row="1" CornerRadius="16" Padding="18,12" Background="#F2F6FD" Margin="0,19,0,4">
@@ -260,6 +286,7 @@
     <Grid Grid.Row="2" Margin="-4,0,-4,5">
      <Button x:Name="SeeEvents" Content="查看联动详情 ›" HorizontalAlignment="Left" Style="{StaticResource Link}"/>
      <Button x:Name="RefreshTrust" Content="重新检查" HorizontalAlignment="Right" Style="{StaticResource Link}"/>
+     <Button x:Name="Membership" Content="断开本机" HorizontalAlignment="Right" Style="{StaticResource Link}" Visibility="Collapsed"/>
     </Grid>
    </Grid>
    <StackPanel x:Name="Details" Visibility="Collapsed">

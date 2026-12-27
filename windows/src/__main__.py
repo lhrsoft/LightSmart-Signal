@@ -317,10 +317,15 @@ if __name__=='__main__':
             raw=sys.stdin.buffer.read(4*1024*1024+1)
             if len(raw)<=4*1024*1024:
                 event=json.loads(raw)
-                dispatch(event)
                 if event.get('hook_event_name') in EVENTS:
-                    import resume
-                    resume.ensure()
+                    cfg=device.load(allow_ring=True)
+                    if len(cfg)==4:
+                        import ring_desktop
+                        ring_desktop.handle(cfg,event)
+                    else:
+                        dispatch(event)
+                        import resume
+                        resume.ensure()
         except Exception:
             pass
         print('{}')

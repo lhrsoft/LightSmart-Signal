@@ -1,0 +1,326 @@
+# Derived from LightSmart-Signal. See LICENSE.
+"""Ring24 Codex integration. Explicit opt-in, one selected device per Windows user."""
+from contextlib import closing
+import hashlib
+from http.client import HTTPException, HTTPSConnection
+import json
+import os
+from pathlib import Path
+import re
+import sqlite3
+import subprocess
+import sys
+import time
+import uuid
+
+# Reuse the exact choice-card parser and task state machine from the single-light plugin.
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from client import HOSTS, Settings
+import device
+import events
+
+STATES = {"working": "1", "waiting": "2", "done": "3", "interrupted": "4"}
+LEASE_REFRESH, FINISH, IDLE = 30, 15, 1800
+HOST_LIMIT, SEND_INTERVAL = 4, 2.5
+DATA = device.STATE / "ring-data"
+ROUTE = "devices/{}/signal-tasks"
+
+
+class SourceLimit(RuntimeError):
+    """All four computers already have a lease on this ring."""
+
+
+class RateLimit(RuntimeError):
+    """Account-level rate limit. Do not release the local session."""
+
+
+def post_snapshot(settings, path, packet):
+    # The single-light transport discards API error details. Only inspect the
+    # documented 429 code here, never echo the body or authentication header.
+    # 离开旧灯只释放本机租约。加入和续报都要重新核对当前选灯授权。
+    if packet.get("online") is not False:
+        device.authorize((settings.region, settings.key, settings.device, "LS-SG02"))
+    conn = HTTPSConnection(HOSTS[settings.region], timeout=1.8)
+    try:
+        conn.request("POST", "/api/v1/"+path, json.dumps(packet).encode(),
+                     {"Authorization": "Bearer "+settings.key, "Content-Type": "application/json"})
+        response = conn.getresponse()
+        if response.status == 429:
+            try:
+                error = json.loads(response.read(512))
+            except ValueError:
+                error = None
+            if isinstance(error, dict) and error.get("error") == "Signal source limit reached":
+                raise SourceLimit()
+            raise RateLimit()
+        if response.status != 200:
+            raise RuntimeError("Unexpected ring response")
+        return json.loads(response.read(8192))
+    finally:
+        conn.close()
+
+
+def validate_range(start, count):
+    if (type(start) is not int or type(count) is not int or
+            not 1 <= start <= 24 or not 1 <= count <= 24 or
+            (count < 24 and start + count > 25)):
+        raise ValueError("Expected 1..24 or a fixed non-wrapping interval.")
+    return start, count
+
+
+def valid_reply(obj):
+    return (isinstance(obj, dict) and type(obj.get("ringVersion")) is int and
+            obj["ringVersion"] == 1 and isinstance(obj.get("slots"), str)
+            and bool(re.fullmatch(r"[0-4]{24}", obj["slots"])))
+
+
+def membership(obj):
+    if (not valid_reply(obj) or obj.get("maxSources") != HOST_LIMIT or
+            type(obj.get("activeSources")) is not int or not 0 <= obj["activeSources"] <= HOST_LIMIT):
+        raise ValueError("Missing Ring24 computer support")
+    return obj["activeSources"]
+
+
+def assigned_range(obj):
+    hosts = membership(obj)
+    part = obj.get("range")
+    if not hosts or not isinstance(part, dict) or part.get("mode") not in ("auto", "manual"):
+        raise ValueError("Invalid computer allocation")
+    start, count = validate_range(part.get("start"), part.get("count"))
+    if start + count > 25 or (part["mode"] == "auto" and (count != 24 // hosts or (start-1) % count)):
+        raise ValueError("Invalid computer allocation")
+    return {"start":start, "count":count, "mode":part["mode"]}
+
+
+def target(settings):
+    return events.fingerprint(settings.region + settings.device)
+
+
+def load_settings():
+    cfg=device.load(allow_ring=True)
+    if len(cfg)!=4:
+        raise ValueError("No ring")
+    return Settings(cfg[0],cfg[2],cfg[1])
+
+
+def database(directory=DATA):
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    db = sqlite3.connect(directory / "tasks.sqlite", timeout=1.8)
+    db.execute("PRAGMA foreign_keys=ON")
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("""CREATE TABLE IF NOT EXISTS local_ring(
+            rowid INTEGER PRIMARY KEY CHECK(rowid=1), lamp TEXT, source TEXT, start INTEGER,
+            count INTEGER, seq INTEGER, sent TEXT, updated REAL, ack TEXT, last_event REAL,
+            enabled INTEGER NOT NULL DEFAULT 0)""")
+        if "enabled" not in {r[1] for r in db.execute("PRAGMA table_info(local_ring)")}:
+            # Earlier previews sent only while busy. Require an explicit login before staying online.
+            db.execute("ALTER TABLE local_ring ADD COLUMN enabled INTEGER NOT NULL DEFAULT 0")
+    return db
+
+
+def configure(db, lamp, start=1, count=24):
+    validate_range(start, count)
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT lamp FROM local_ring").fetchone()
+        if row and row[0] == lamp:
+            db.execute("UPDATE local_ring SET start=?,count=?,enabled=1,sent=NULL,ack=NULL", (start,count))
+        else:
+            events.prepare(db, lamp, time.time())
+            for name in ("questions", "tasks", "lights", "local_ring"):
+                db.execute("DELETE FROM " + name)
+            db.execute("INSERT INTO local_ring VALUES(1,?,?,?,?,0,NULL,0,NULL,0,1)",
+                       (lamp, uuid.uuid4().hex, start, count))
+
+
+def accept(db, event, now):
+    if not isinstance(event, dict) or not events.relevant(event):
+        return False
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT lamp FROM local_ring WHERE enabled=1").fetchone()
+        if not row or not events.transition(db, event, row[0], now):
+            return False
+        # A reply can arrive long after the old working timeout, under a different turn.
+        if event.get("hook_event_name") == "UserPromptSubmit":
+            for call, index in events.answers(event.get("prompt")):
+                session = events.fingerprint(event["session_id"])
+                db.execute("""UPDATE tasks SET stamp=? WHERE lamp=? AND session=? AND phase='working'
+                    AND turn=(SELECT turn FROM questions WHERE lamp=? AND session=?
+                    AND call=? AND position=? AND answered=1)""",
+                    (now, row[0], session, row[0], session, call, index))
+        db.execute("UPDATE local_ring SET last_event=?", (now,))
+        return True
+
+
+def tasks_for(db, lamp, source, now):
+    """Keep active turn IDs stable. A question from a helper in the same turn shares its slot."""
+    rows = db.execute("""SELECT t.session,t.turn,t.phase,t.stamp,
+        EXISTS(SELECT 1 FROM questions q WHERE q.lamp=t.lamp AND q.session=t.session
+        AND q.turn=t.turn AND q.answered=0) AS waiting
+        FROM tasks t WHERE t.lamp=? AND t.stamp>=? ORDER BY t.rowid""", (lamp, now-events.MAX_AGE))
+    active, ended = [], []
+    for session, turn, state, stamp, waiting in rows:
+        if waiting:
+            state = "waiting"
+        elif state == "working" and stamp < now - IDLE:
+            continue
+        if state not in STATES:
+            continue
+        task_id = hashlib.sha256(f"{source}/{session}/{turn}".encode()).hexdigest()[:32]
+        item = {"id": task_id, "state": state}
+        if state in ("working", "waiting"):
+            active.append(item)
+        elif stamp > now - FINISH:
+            ended.append((stamp, item))
+    # Never evict an active task to display a completed one or to reshuffle priorities.
+    ordered = active + [e[1] for e in sorted(ended, key=lambda e:e[0], reverse=True)]
+    return ordered[:24], max(0, len(active) - 24)
+
+
+def disconnect(db, settings, now, transport=post_snapshot):
+    """Disable hooks first. A newer sequence wins against any in-flight heartbeat."""
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT source,start,count,seq,enabled,lamp FROM local_ring").fetchone()
+        if not row:
+            return True
+        source, start, count, seq, enabled, lamp = row
+        seq = max(seq+1, int(now*1000))
+        db.execute("UPDATE local_ring SET enabled=0,seq=?,ack=NULL,sent=NULL", (seq,))
+        db.execute("DELETE FROM questions")
+        db.execute("DELETE FROM tasks")
+    if not enabled:
+        return True
+    if settings is None or target(settings) != lamp:
+        return False
+    try:
+        reply = transport(settings, ROUTE.format(settings.device),
+                          dict(sourceID=source,start=start,count=count,sequence=seq,tasks=[],online=False))
+        membership(reply)
+        return "range" in reply and reply["range"] is None
+    except (ValueError, RuntimeError, OSError, HTTPException):
+        return False
+
+
+def deliver(db, settings, now, transport=post_snapshot):
+    """Called only under the per-computer worker lock. Never hold the task DB across I/O."""
+    lamp = target(settings)
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("""SELECT source,start,count,seq,sent,updated
+            FROM local_ring WHERE lamp=? AND enabled=1""", (lamp,)).fetchone()
+        if not row:
+            return False
+        source, start, count, seq, last, updated = row
+        validate_range(start, count)
+        items, excess = tasks_for(db, lamp, source, now)
+        # A logged-in computer keeps its share even when the task list is empty.
+        packet = dict(sourceID=source, start=start, count=count, tasks=items, online=True)
+        fingerprint = events.fingerprint(json.dumps(packet))
+        if fingerprint == last and now - updated < LEASE_REFRESH:
+            return True
+        seq = max(seq + 1, int(now * 1000))
+        db.execute("UPDATE local_ring SET seq=?", (seq,))
+    packet["sequence"] = seq
+    try:
+        answer = transport(settings, ROUTE.format(settings.device), packet)
+    except SourceLimit:
+        # Do not let subsequent Codex events keep knocking on a full ring.
+        with db:
+            changed = db.execute("""UPDATE local_ring SET enabled=0,sent=NULL,ack=?
+                WHERE lamp=? AND source=? AND seq=?""",
+                (json.dumps({"error":"full","at":int(now)}),lamp,source,seq)).rowcount
+            if changed:
+                db.execute("DELETE FROM questions")
+                db.execute("DELETE FROM tasks")
+        return False
+    except RateLimit:
+        with db:
+            db.execute("""UPDATE local_ring SET sent=NULL,ack=?
+                WHERE lamp=? AND source=? AND seq=?""",
+                (json.dumps({"error":"rate","at":int(now)}),lamp,source,seq))
+        raise
+    part = assigned_range(answer)
+    if type(answer.get("overflow")) is not int or answer["overflow"] < 0:
+        raise ValueError("Invalid ring reply")
+    info = {"slots":answer["slots"], "overflow":excess+answer["overflow"], "at":int(now),
+            "activeSources":answer["activeSources"], "range":part}
+    with db:
+        db.execute("""UPDATE local_ring SET sent=?,updated=?,ack=?
+            WHERE lamp=? AND source=? AND start=? AND count=? AND seq=?""",
+            (fingerprint, now, json.dumps(info), lamp, source, start, count, seq))
+    return True
+
+
+def worker(directory=DATA):
+    # A single opt-in sender renews the login even with no active tasks. No startup task.
+    with closing(database(directory)) as db, closing(sqlite3.connect(directory/"worker.lock", timeout=0.1)) as lock:
+        try:
+            lock.execute("BEGIN IMMEDIATE")
+        except sqlite3.OperationalError:
+            return
+        settings = None
+        failures = 0
+        while True:
+            try:
+                # Recheck the chosen device on every wake. A different light must stop this worker.
+                settings = load_settings()
+                if not deliver(db, settings, time.time()):
+                    # Recheck after unlocking so a simultaneous login cannot lose its worker.
+                    lock.commit()
+                    row = db.execute("SELECT lamp FROM local_ring WHERE enabled=1").fetchone()
+                    if not row:
+                        return
+                    try:
+                        lock.execute("BEGIN IMMEDIATE")
+                    except sqlite3.OperationalError:
+                        return
+                    if row[0] != target(settings):
+                        settings = load_settings()
+                        if target(settings) != row[0]:
+                            return
+                    continue
+                failures = 0
+                time.sleep(SEND_INTERVAL)
+            except device.Problem as error:
+                if str(error) not in ("offline", "pending") or failures >= 3:
+                    return
+                failures += 1
+                time.sleep(5)
+            except (ValueError, RuntimeError, OSError, HTTPException, sqlite3.Error) as error:
+                failures += 1
+                if failures >= 4:
+                    return
+                time.sleep(60 if isinstance(error, RateLimit) else max(SEND_INTERVAL,2 ** failures))
+
+
+def worker_running(directory=DATA):
+    with closing(sqlite3.connect(directory/"worker.lock", timeout=0.05)) as probe:
+        try:
+            probe.execute("BEGIN IMMEDIATE")
+        except sqlite3.OperationalError:
+            return True
+    return False
+
+
+def ensure_worker(directory=DATA):
+    if worker_running(directory):
+        return
+    opts = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                close_fds=True, cwd=str(HERE))
+    if os.name == "nt":
+        opts["creationflags"] = subprocess.CREATE_NO_WINDOW
+    else:
+        opts["start_new_session"] = True
+    subprocess.Popen([sys.executable, "-I", "-B", str(HERE/"ring_client.py"), "--worker"], **opts)
+
+
+
+if __name__=="__main__" and sys.argv[1:]==["--worker"]:
+    try:
+        worker()
+    except Exception:
+        sys.exit(1)

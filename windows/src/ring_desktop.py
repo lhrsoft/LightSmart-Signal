@@ -1,0 +1,162 @@
+"""Ring24 desktop adapter. The live view only GETs a plan. Tests never post snapshots."""
+from contextlib import closing
+from datetime import datetime
+import json
+import sqlite3
+import sys
+import time
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+import device
+import ring_client as ring
+
+
+def settings(cfg):
+    if len(cfg)!=4 or cfg[3]!='LS-SG02':
+        raise device.Problem('wrong_device')
+    return ring.Settings(cfg[0],cfg[2],cfg[1])
+
+
+def clock_minutes(zone, stamp):
+    # 嵌入式 Python 通常不带 IANA 数据，使用 Windows 自带的 ICU 计算夏令时。
+    try:
+        dt = datetime.fromtimestamp(stamp, ZoneInfo(zone))
+        return dt.hour * 60 + dt.minute
+    except ZoneInfoNotFoundError:
+        if zone in ('UTC', 'Etc/UTC', 'Asia/Shanghai'):
+            return (int(stamp // 60) + (480 if zone == 'Asia/Shanghai' else 0)) % 1440
+    import ctypes as c
+    try:
+        icu = c.CDLL('icu.dll', winmode=0x800)
+        ptr, num, err = c.c_void_p, c.c_int32, c.c_int32()
+        icu.ucal_open.argtypes = (c.c_wchar_p, num, c.c_char_p, num, c.POINTER(num))
+        icu.ucal_open.restype = ptr
+        icu.ucal_close.argtypes = (ptr,)
+        icu.ucal_setMillis.argtypes = (ptr, c.c_double, c.POINTER(num))
+        icu.ucal_get.argtypes = (ptr, num, c.POINTER(num))
+        icu.ucal_getTimeZoneID.argtypes = (ptr, c.c_wchar_p, num, c.POINTER(num))
+        cal = icu.ucal_open(zone, -1, b'en_US', 1, c.byref(err))
+        if not cal:
+            return -1
+        try:
+            name = c.create_unicode_buffer(100)
+            icu.ucal_getTimeZoneID(cal, name, len(name), c.byref(err))
+            if err.value > 0 or name.value == 'Etc/Unknown':
+                return -1
+            icu.ucal_setMillis(cal, stamp * 1000, c.byref(err))
+            hour, minute = (icu.ucal_get(cal, field, c.byref(err)) for field in (11, 12))
+            return hour * 60 + minute if err.value <= 0 else -1
+        finally:
+            icu.ucal_close(cal)
+    except (AttributeError, OSError):
+        return -1
+
+
+def read_plan(cfg, now=None):
+    s=settings(cfg)
+    plan=device.api(s.region,s.key,ring.ROUTE.format(s.device),timeout=4)
+    n=ring.membership(plan)
+    parts=plan.get('ranges')
+    slots=plan['slots']
+    if type(plan.get('online'))!=bool or not isinstance(parts,list) or len(parts)!=n:
+        raise ValueError
+    covered=set()
+    for part in parts:
+        part=ring.assigned_range(dict(plan,range=part))
+        region=set(range(part['start']-1,part['start']+part['count']-1))
+        if covered & region or part['mode']!=parts[0]['mode']:raise ValueError
+        covered.update(region)
+    if any(ch!='0' and i not in covered for i,ch in enumerate(slots)):raise ValueError
+    d=plan.get('display',{'mode':'tasks','rgb':0x298bff,'brightness':60,'speed':3})
+    if not isinstance(d,dict) or d.get('mode') not in ('tasks','steady','breathe','chase','comet','rainbow','off','clock',
+                                                           'cycle','wave','duo','reverseRainbow'):
+        raise ValueError
+    for key,limit in [('brightness',100),('speed',5),('rgb',0xffffff)]:
+        if type(d.get(key))!=int or not 1<=d[key]<=limit:raise ValueError
+    mask=d.get('mask', 0xffffff)
+    if type(mask)!=int or not 1<=mask<=0xffffff or ('mask' in d and d['mode'] not in ('steady','breathe')):
+        raise ValueError
+    minute=-1
+    zone=''
+    if d['mode']=='clock':
+        zone=d.get('timeZone')
+        if not isinstance(zone,str) or len(zone)>64:raise ValueError
+        minute=clock_minutes(zone, time.time() if now is None else now)
+    result=dict(result='plan',source='ring',online='ready' if plan['online'] else 'offline',
+                hosts=n,slots=slots,mode=d['mode'],color=f"{d['rgb']:06X}",
+                level=d['brightness'],speed=d['speed'],minute=minute,mask=mask)
+    return result,parts
+
+
+def toggle(cfg,enabled):
+    s=settings(cfg)
+    if enabled:read_plan(cfg)
+    if device.load(allow_ring=True)!=cfg:raise device.Problem('wrong_device')
+    with closing(ring.database()) as db:
+        if enabled:
+            ring.configure(db,ring.target(s))
+            ring.ensure_worker()
+            return 'joining'
+        row=db.execute('SELECT lamp FROM local_ring').fetchone()
+        if not row or row[0]!=ring.target(s):raise device.Problem('wrong_device')
+        return 'paused' if ring.disconnect(db,s,time.time()) else 'releasing'
+
+
+def switch(old,cfg):
+    if device.load(allow_ring=True)!=cfg:raise device.Problem('wrong_device')
+    with closing(ring.database()) as db:
+        if old and len(old)==4 and old[:3:2]!=cfg[:3:2]:
+            ring.disconnect(db,settings(old),time.time())
+        if len(cfg)==4:
+            ring.configure(db,ring.target(settings(cfg)))
+            ring.ensure_worker()
+
+
+def handle(cfg,event):
+    if not ring.events.relevant(event):return
+    with closing(ring.database()) as db:
+        local=db.execute('SELECT lamp FROM local_ring WHERE enabled=1').fetchone()
+        if local!=(ring.target(settings(cfg)),):return
+        if ring.accept(db,event,time.time()):
+            ring.ensure_worker()
+
+
+def allocation(cfg,parts,now=None):
+    result=dict(joined=False,allocation='paused')
+    path=ring.DATA/'tasks.sqlite'
+    if not path.is_file():return result
+    with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True,timeout=.35)) as db:
+        row=db.execute('SELECT ack,enabled FROM local_ring WHERE lamp=?',(ring.target(settings(cfg)),)).fetchone()
+    if not row:return result
+    ack=json.loads(row[0]) if row[0] else {}
+    if not row[1]:
+        if ack.get('error')=='full':result['allocation']='full'
+        return result
+    if not ring.worker_running():return dict(joined=False,allocation='stopped')
+    if ack.get('error')=='rate':return dict(joined=True,allocation='rate')
+    stamp=time.time() if now is None else now
+    part=ack.get('range')
+    if (part not in parts or len(parts)!=ack.get('activeSources')
+            or not 0<=stamp-ack.get('at',0)<90):
+        return dict(joined=True,allocation='pending')
+    return dict(joined=True,allocation='active',first=part['start'],count=part['count'],
+                overflow=ack.get('overflow',0))
+
+
+def observe(cfg):
+    next_poll=0
+    failures=0
+    for line in sys.stdin.buffer:
+        if line.strip()!=b'poll':return
+        if time.monotonic()>=next_poll:
+            try:
+                if device.load(allow_ring=True)!=cfg:
+                    print('{"result":"changed"}',flush=True)
+                    return
+                view,parts=read_plan(cfg)
+                view.update(allocation(cfg,parts))
+                failures=0
+            except Exception:
+                view=dict(result='unavailable',source='ring')
+                failures=min(4,failures+1)
+            next_poll=time.monotonic()+min(30,3*2**failures)
+        print(json.dumps(view,ensure_ascii=True),flush=True)

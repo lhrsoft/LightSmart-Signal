@@ -3,6 +3,7 @@ import ctypes as c
 from ctypes import wintypes as w
 from http.client import HTTPSConnection
 import json
+import hashlib
 from pathlib import Path
 import re
 import time
@@ -40,13 +41,17 @@ def check_key(region, key):
     if not isinstance(region, str) or region not in HOSTS or not isinstance(key, str) or not KEY.fullmatch(key):
         raise Problem('bad_key')
 
-def valid(region, key, device):
+def valid(region, key, device, model=None):
     check_key(region, key)
     if not isinstance(device, str) or not SIGNAL_ID.fullmatch(device):
         raise Problem('wrong_device')
+    if model is not None:
+        if model!='LS-SG02':
+            raise Problem('wrong_device')
+        return region, key, device, model
     return region, key, device
 
-def load(metadata=None):
+def load(metadata=None, *, allow_ring=False):
     ptr = c.POINTER(Credential)()
     if not adv.CredReadW(TARGET, 1, 0, c.byref(ptr)):
         raise Problem('missing' if c.get_last_error() == 1168 else 'vault_error')
@@ -54,7 +59,10 @@ def load(metadata=None):
         obj = ptr.contents
         if metadata is not None:
             metadata['vault'] = (obj.written.dwHighDateTime << 32) | obj.written.dwLowDateTime
-        return valid(*json.loads(c.string_at(obj.data, obj.size).decode('utf-16-le')))
+        cfg=valid(*json.loads(c.string_at(obj.data, obj.size).decode('utf-16-le')))
+        if not allow_ring and len(cfg)!=3:
+            raise Problem('wrong_device')
+        return cfg
     finally:
         adv.CredFree(ptr)
 
@@ -64,7 +72,7 @@ def save(cfg):
     cred = Credential(kind=1, target=TARGET, user='codex', persist=2,
                       size=len(raw), data=c.cast(buf, c.c_void_p))
     try:
-        if not adv.CredWriteW(c.byref(cred), 0) or load() != cfg:
+        if not adv.CredWriteW(c.byref(cred), 0) or load(allow_ring=True) != cfg:
             raise Problem('vault_error')
     finally:
         c.memset(buf, 0, len(buf))
@@ -101,24 +109,38 @@ def light_name(identifier, name):
         return '开放灯 ' + suffix
     return name
 
-def discover(region, key, *, check_server=True):
+def discover(region, key, *, check_server=True, timeout=7):
     check_key(region, key)
     lights = []
-    for item in api(region, key, 'devices', timeout=7)['devices']:
+    for item in api(region, key, 'devices', timeout=timeout)['devices']:
         if (not isinstance(item, dict) or item.get('virtual') is not False
-                or item.get('model') != 'LS-SG01' or item.get('productID') != 'lightsmart.signal.v1'):
+                or item.get('productID') != 'lightsmart.signal.v1'):
             continue
         identifier = item.get('id')
         if not isinstance(identifier, str) or not SIGNAL_ID.fullmatch(identifier):
             continue
         caps = item.get('api') if isinstance(item.get('api'), dict) else {}
+        if any(light['id'] == identifier for light in lights):
+            raise Problem('wrong_device')
+        physical = caps.get('transport') == 'device'
         kinds = caps.get('kinds')
         effects = caps.get('signalEffectVersion')
         messages = caps.get('signalMessageVersion')
-        supported = (isinstance(kinds, list) and 'color' in kinds
+        ring=item.get('model')=='LS-SG02'
+        if ring or 'ringVersion' in caps or 'taskSlots' in caps:
+            supported=(physical and ring and type(caps.get('ringVersion')) is int and caps['ringVersion']==1
+                       and type(caps.get('taskSlots')) is int and caps['taskSlots']==24)
+            state=('offline' if caps.get('online') is not True else 'unsupported' if not supported
+                   else 'pending' if caps.get('busy') is not False else 'ready')
+            lights.append(dict(id=identifier,name=light_name(identifier,item.get('name')),state=state,
+                               phone=False,ring=True))
+            continue
+        if item.get('model') != 'LS-SG01':
+            continue
+        supported = (physical and isinstance(kinds, list) and 'color' in kinds
                      and type(effects) is int and effects == 1)
         state = ('unsupported' if not supported else 'offline' if caps.get('online') is not True
-                 else 'pending' if caps.get('busy') else 'ready')
+                 else 'pending' if caps.get('busy') is not False else 'ready')
         lights.append(dict(id=identifier, name=light_name(identifier, item.get('name')), state=state,
                            phone=supported and type(messages) is int and messages == 1))
     if check_server and any(lamp['phone'] for lamp in lights) and not supports_phone(region):
@@ -126,12 +148,58 @@ def discover(region, key, *, check_server=True):
             lamp['phone'] = False
     return lights
 
-def identify(region, key, identifier):
+def selection(lights):
+    # 仅记设备集合摘要。在线状态和列表顺序变化不能改变目标。
+    members = sorted((x['id'], bool(x.get('ring')), x['name']) for x in lights)
+    return hashlib.sha256(json.dumps(members, ensure_ascii=True).encode()).hexdigest()
+
+
+def remember_choice(cfg, lights):
+    meta = {}
+    if load(meta, allow_ring=True) != cfg:
+        raise Problem('wrong_device')
+    tmp = STATE / ('choice-' + uuid.uuid4().hex + '.tmp')
+    try:
+        tmp.write_text(json.dumps([meta['vault'], selection(lights)]), encoding='ascii')
+        tmp.replace(STATE / 'choice.json')
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def needs_choice(cfg, lights):
+    if not any(x['id'] == cfg[2] and bool(x.get('ring')) == (len(cfg)==4) for x in lights):
+        return True
+    if len(lights) == 1:
+        return False
+    meta = {}
+    if load(meta, allow_ring=True) != cfg:
+        return True
+    try:
+        return json.loads((STATE/'choice.json').read_bytes()) != [meta['vault'], selection(lights)]
+    except (ValueError, OSError):
+        return True
+
+
+def authorize(cfg):
+    # 每次实际发送前复查。旧配置遇到多灯或增减设备须重新确认，不回退到第一盏。
+    lights = discover(*cfg[:2], check_server=False, timeout=1.6)
+    if needs_choice(cfg, lights):
+        raise Problem('choose_device')
+    lamp = next(x for x in lights if x['id'] == cfg[2])
+    if lamp['state'] != 'ready':
+        raise Problem(lamp['state'])
+    if load(allow_ring=True) != cfg:
+        raise Problem('wrong_device')
+
+
+def identify(region, key, identifier, lights=None):
     cfg = valid(region, key, identifier)
-    matches = [lamp for lamp in discover(region, key, check_server=False) if lamp['id'] == identifier]
+    if lights is None:
+        lights = discover(region, key, check_server=False)
+    matches = [lamp for lamp in lights if lamp['id'] == identifier]
     if len(matches) != 1:
         raise Problem('wrong_device')
-    return cfg, matches[0]
+    return (cfg+('LS-SG02',) if matches[0].get('ring') else cfg), matches[0]
 
 def phone_receipt(reply, out):
     channels = reply.get('channels')
@@ -141,9 +209,13 @@ def phone_receipt(reply, out):
             out['phone'] = status
 
 def send(cfg, state, wait=False, *, trial=None, notify=False, receipt=None):
+    if len(cfg)!=3:
+        raise Problem('wrong_device')
     region, key, device = valid(*cfg)
     if not isinstance(state, str) or state not in STATES:
         raise Problem('bad_state')
+    if trial is None:
+        authorize(cfg)
     rgb, mode = STATES[state]
     body = {'kind':'color', 'color':dict(zip(('red','green','blue'),[v/255 for v in bytes.fromhex(rgb)])),
             'brightness':0.6, 'effect':mode, 'requestID':uuid.uuid4().hex, 'ttlSeconds':15}
@@ -180,3 +252,22 @@ def send(cfg, state, wait=False, *, trial=None, notify=False, receipt=None):
     if reply['status'] not in ('device_applied','queued'):
         raise Problem('not_applied')
     return reply['status']
+
+def setup():
+    """兼容原先的 --setup 入口，统一启动原生配置器。"""
+    import os
+    os.startfile(str(ROOT / 'LightSmart.Signal.exe'))
+
+if __name__=='__main__':
+    import sys
+    if sys.argv[1:]==['--setup']:
+        setup()
+    elif sys.argv[1:]==['--check']:
+        try:
+            cfg=load(allow_ring=True)
+            match,light=identify(*cfg[:3])
+            print(light['state'] if match==cfg else 'wrong_device')
+        except Problem as exc:
+            print(str(exc))
+        except Exception:
+            print('network')

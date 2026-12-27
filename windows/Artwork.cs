@@ -58,57 +58,6 @@ internal static class Artwork
         Bar(g, 667, 401, 658, Color.FromArgb(255, 216, 255), Color.FromArgb(208, 111, 255), Color.FromArgb(127, 54, 255));
     }
 
-    static void Device(Graphics g)
-    {
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        using (var lid = Round(0, 0, 725, 390, 39))
-        using (var transform = new Matrix(.826f, -.308f, .563f, .452f, 77, 285))
-        {
-            lid.Transform(transform);
-            using (var side = new LinearGradientBrush(new Point(76, 0), new Point(900, 0), Color.White, Color.Gray))
-            using (var offset = new Matrix())
-            {
-                side.InterpolationColors = new ColorBlend {
-                    Colors = new[] { Color.Silver, Color.Gainsboro, Color.FromArgb(179, 182, 188),
-                        Color.FromArgb(195, 198, 202), Color.FromArgb(165, 169, 174) },
-                    Positions = new[] { 0f, .23f, .268f, .3f, 1f }
-                };
-                offset.Translate(0, 115);
-                lid.Transform(offset);
-                offset.Reset();
-                offset.Translate(0, -5);
-                for (int i = 0; i < 23; i++) { g.FillPath(side, lid); lid.Transform(offset); }
-                g.FillPath(Brushes.White, lid);
-                lid.Transform(offset);
-            }
-            using (var top = new LinearGradientBrush(new Point(480, 62), new Point(480, 460),
-                Color.FromArgb(228, 231, 235), Color.FromArgb(248, 249, 251)))
-                g.FillPath(top, lid);
-        }
-        var saved = g.Save();
-        using (var plane = new Matrix(1, .8f, 0, 1, 128, 360))
-            g.Transform = plane;
-        for (int x = 0; x <= 70; x += 70)
-        {
-            using (var rim = Round(x, 0, 56, 31, 12))
-            using (var hole = Round(x + 3, 3, 50, 25, 10))
-            using (var inset = new LinearGradientBrush(new Point(0, 0), new Point(0, 32),
-                Color.FromArgb(24, 30, 39), Color.FromArgb(100, 115, 128)))
-            {
-                g.FillPath(Brushes.SlateGray, rim);
-                g.FillPath(inset, hole);
-            }
-        }
-        g.Restore(saved);
-        for (int i = 24; i >= 0; i--)
-        using (var shadow = new SolidBrush(Color.FromArgb(3 + (24 - i) / 3, 39, 45, 53)))
-            g.FillEllipse(shadow, 431 - i, 272 - i / 2, 100 + i * 2, 58 + i);
-        using (var key = new LinearGradientBrush(new Point(431, 0), new Point(531, 0), Color.Gray, Color.Silver))
-            g.FillEllipse(key, 431, 270, 100, 58);
-        g.FillEllipse(Brushes.White, 432, 262, 98, 58);
-        g.FillEllipse(Brushes.WhiteSmoke, 433, 261, 96, 56);
-    }
-
     static void Icon(Bitmap source, string path)
     {
         int[] sizes = { 16, 24, 32, 48, 64, 128, 256 };
@@ -147,11 +96,6 @@ internal static class Artwork
             using (var g = Graphics.FromImage(logo)) Brand(g);
             logo.Save(Path.Combine(output, "App.png"), ImageFormat.Png);
             Icon(logo, Path.Combine(output, "LightSmart.ico"));
-        }
-        using (var product = new Bitmap(960, 640))
-        {
-            using (var g = Graphics.FromImage(product)) Device(g);
-            product.Save(Path.Combine(output, "Light.png"), ImageFormat.Png);
         }
         return 0;
     }

@@ -190,11 +190,14 @@ def serve():
     from concurrent.futures import ThreadPoolExecutor
     expected = json.loads(sys.stdin.buffer.readline(512))
     meta = {}
-    region, _, identifier = device.load(meta)
-    del _
-    if (region, identifier) != (expected.get('region'), expected.get('deviceId')):
+    cfg = device.load(meta,allow_ring=True)
+    if (cfg[0],cfg[2],len(cfg)==4) != (expected.get('region'), expected.get('deviceId'), expected.get('ring') is True):
         print('{"result":"changed"}', flush=True)
         return
+    if len(cfg)==4:
+        import ring_desktop
+        return ring_desktop.observe(cfg)
+    del cfg
     with ThreadPoolExecutor(max_workers=2) as pool:
         monitor = Monitor(pool, device.STATE / 'activity.sqlite', meta['vault'])
         for line in sys.stdin.buffer:

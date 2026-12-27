@@ -1,49 +1,96 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="360" viewBox="0 0 1140 360" role="img" aria-labelledby="title desc">
-<title id="title">轻智能 Ring 24 的任务、灯效和时钟</title>
-<desc id="desc">任务用四个颜色区分状态，五种灯效可从下方的图示中选择。时钟模式在 12:30 时亮 12 颗半。</desc>
-<rect width="1140" height="360" rx="21" fill="#edf3fb"/>
-<g fill="#182e4c" font-family="Helvetica Neue, Arial, PingFang SC, Microsoft Yahei, sans-serif" text-anchor="middle" font-size="18">
-<rect x="20" y="20" width="326" height="320" rx="20" fill="#fff"/>
-<text x="183" y="62" font-size="24" font-weight="600">任务</text>
-<rect x="360" y="20" width="420" height="320" rx="20" fill="#fff"/>
-<text x="570" y="62" font-size="24" font-weight="600">灯效</text>
-<rect x="794" y="20" width="326" height="320" rx="20" fill="#fff"/>
-<text x="957" y="62" font-size="24" font-weight="600">时钟</text>
-<g transform="translate(36 103)"><rect width="138" height="54" rx="27" fill="#f1f6fd"/><circle cx="24" cy="27" r="12" fill="#298bff" opacity=".14"/><circle cx="24" cy="27" r="6" fill="#298bff"/><text x="81" y="33" font-weight="550">工作中</text></g>
-<g transform="translate(184 103)"><rect width="138" height="54" rx="27" fill="#f1f6fd"/><circle cx="24" cy="27" r="12" fill="#ff8600" opacity=".14"/><circle cx="24" cy="27" r="6" fill="#ff8600"/><text x="81" y="33" font-weight="550">等待选择</text></g>
-<g transform="translate(36 172)"><rect width="138" height="54" rx="27" fill="#f1f6fd"/><circle cx="24" cy="27" r="12" fill="#00da58" opacity=".14"/><circle cx="24" cy="27" r="6" fill="#00da58"/><text x="81" y="33" font-weight="550">已完成</text></g>
-<g transform="translate(184 172)"><rect width="138" height="54" rx="27" fill="#f1f6fd"/><circle cx="24" cy="27" r="12" fill="#ff2828" opacity=".14"/><circle cx="24" cy="27" r="6" fill="#ff2828"/><text x="81" y="33" font-weight="550">已中断</text></g>
-<text x="183" y="292" fill="#546880">点状态，查看对应的灯位</text>
-<g transform="translate(379 86)"><rect width="121" height="111" rx="13" fill="#f1f6fd"/><g transform="translate(60 40) scale(1.35)"><g stroke-width="3.2" stroke-linecap="round"><path d="M0 -21v4" transform="rotate(0)" stroke="#298bff" opacity="1"/><path d="M0 -21v4" transform="rotate(15)" stroke="#298bff" opacity="1"/><path d="M0 -21v4" transform="rotate(30)" stroke="#298bff" opacity="1"/><path d="M0 -21v4" transform="rotate(45)" stroke="#298bff" opacity="1"/><path d="M0 -21v4" transform="rotate(60)" stroke="#298bff" opacity="1"/><path d="M0 -21v4" transform="rotate(75)" stroke="#298bff" opacity="1"/><path d="M0 -21v4" transform="rotate(90)" stroke="#298bff" opacity="1"/><path d="M0 -21v4" transform="rotate(105)" stroke="#298bff" opacity="1"/><path d="M0 -21v4" transform="rotate(120)" stroke="#298bff" opacity="1"/><path d="M0 -21v4" transform="rotate(135)" stroke="#298bff" opacity="1"/><path d="M0 -21v4" transform="rotate(150)" stroke="#298bff" opacity="1"/><path d="M0 -21v4" transform="rotate(165)" stroke="#298bff" opacity="1"/><path d="M0 -21v4" transform="rotate(180)" stroke="#298bff" opacity="1"/><path d="M0 -21v4" transform="rotate(195)" stroke="#298bff" opacity="1"/><path d="M0 -21v4" transform="rotate(210)" stroke="#298bff" opacity="1"/><path d="M0 -21v4" transform="rotate(225)" stroke="#298bff" opacity="1"/><path d="M0 -21v4" transform="rotate(240)" stroke="#298bff" opacity="1"/><path d="M0 -21v4" transform="rotate(255)" stroke="#298bff" opacity="1"/><path d="M0 -21v4" transform="rotate(270)" stroke="#298bff" opacity="1"/><path d="M0 -21v4" transform="rotate(285)" stroke="#298bff" opacity="1"/><path d="M0 -21v4" transform="rotate(300)" stroke="#298bff" opacity="1"/><path d="M0 -21v4" transform="rotate(315)" stroke="#298bff" opacity="1"/><path d="M0 -21v4" transform="rotate(330)" stroke="#298bff" opacity="1"/><path d="M0 -21v4" transform="rotate(345)" stroke="#298bff" opacity="1"/></g></g><text x="60" y="95">常亮</text></g>
-<g transform="translate(508 86)"><rect width="121" height="111" rx="13" fill="#f1f6fd"/><g transform="translate(60 40) scale(1.35)"><g stroke-width="3.2" stroke-linecap="round"><path d="M0 -21v4" transform="rotate(0)" stroke="#298bff" opacity="0.45"/><path d="M0 -21v4" transform="rotate(15)" stroke="#298bff" opacity="0.45"/><path d="M0 -21v4" transform="rotate(30)" stroke="#298bff" opacity="0.45"/><path d="M0 -21v4" transform="rotate(45)" stroke="#298bff" opacity="0.45"/><path d="M0 -21v4" transform="rotate(60)" stroke="#298bff" opacity="0.45"/><path d="M0 -21v4" transform="rotate(75)" stroke="#298bff" opacity="0.45"/><path d="M0 -21v4" transform="rotate(90)" stroke="#298bff" opacity="0.45"/><path d="M0 -21v4" transform="rotate(105)" stroke="#298bff" opacity="0.45"/><path d="M0 -21v4" transform="rotate(120)" stroke="#298bff" opacity="0.45"/><path d="M0 -21v4" transform="rotate(135)" stroke="#298bff" opacity="0.45"/><path d="M0 -21v4" transform="rotate(150)" stroke="#298bff" opacity="0.45"/><path d="M0 -21v4" transform="rotate(165)" stroke="#298bff" opacity="0.45"/><path d="M0 -21v4" transform="rotate(180)" stroke="#298bff" opacity="0.45"/><path d="M0 -21v4" transform="rotate(195)" stroke="#298bff" opacity="0.45"/><path d="M0 -21v4" transform="rotate(210)" stroke="#298bff" opacity="0.45"/><path d="M0 -21v4" transform="rotate(225)" stroke="#298bff" opacity="0.45"/><path d="M0 -21v4" transform="rotate(240)" stroke="#298bff" opacity="0.45"/><path d="M0 -21v4" transform="rotate(255)" stroke="#298bff" opacity="0.45"/><path d="M0 -21v4" transform="rotate(270)" stroke="#298bff" opacity="0.45"/><path d="M0 -21v4" transform="rotate(285)" stroke="#298bff" opacity="0.45"/><path d="M0 -21v4" transform="rotate(300)" stroke="#298bff" opacity="0.45"/><path d="M0 -21v4" transform="rotate(315)" stroke="#298bff" opacity="0.45"/><path d="M0 -21v4" transform="rotate(330)" stroke="#298bff" opacity="0.45"/><path d="M0 -21v4" transform="rotate(345)" stroke="#298bff" opacity="0.45"/><circle r="10" fill="none" stroke="#298bff" opacity=".45" stroke-width="1.5"/></g></g><text x="60" y="95">呼吸</text></g>
-<g transform="translate(637 86)"><rect width="121" height="111" rx="13" fill="#f1f6fd"/><g transform="translate(60 40) scale(1.35)"><g stroke-width="3.2" stroke-linecap="round"><path d="M0 -21v4" transform="rotate(0)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(15)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(30)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(45)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(60)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(75)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(90)" stroke="#298bff" opacity="1"/><path d="M0 -21v4" transform="rotate(105)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(120)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(135)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(150)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(165)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(180)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(195)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(210)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(225)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(240)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(255)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(270)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(285)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(300)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(315)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(330)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(345)" stroke="#738296" opacity="0.35"/></g></g><text x="60" y="95">单点跑马</text></g>
-<g transform="translate(379 206)"><rect width="121" height="111" rx="13" stroke="#225cb6" stroke-width="2" fill="#eef5ff"/><g transform="translate(60 40) scale(1.35)"><g stroke-width="3.2" stroke-linecap="round"><path d="M0 -21v4" transform="rotate(0)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(15)" stroke="#298bff" opacity="0.04"/><path d="M0 -21v4" transform="rotate(30)" stroke="#298bff" opacity="0.1"/><path d="M0 -21v4" transform="rotate(45)" stroke="#298bff" opacity="0.22"/><path d="M0 -21v4" transform="rotate(60)" stroke="#298bff" opacity="0.4"/><path d="M0 -21v4" transform="rotate(75)" stroke="#298bff" opacity="0.65"/><path d="M0 -21v4" transform="rotate(90)" stroke="#298bff" opacity="1"/><path d="M0 -21v4" transform="rotate(105)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(120)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(135)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(150)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(165)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(180)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(195)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(210)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(225)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(240)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(255)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(270)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(285)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(300)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(315)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(330)" stroke="#738296" opacity="0.35"/><path d="M0 -21v4" transform="rotate(345)" stroke="#738296" opacity="0.35"/></g></g><text x="60" y="95">跑马流水</text></g>
-<g transform="translate(508 206)"><rect width="121" height="111" rx="13" fill="#f1f6fd"/><g transform="translate(60 40) scale(1.35)"><g stroke-width="3.2" stroke-linecap="round"><path d="M0 -21v4" transform="rotate(0)" stroke="#ff0000" opacity="1"/><path d="M0 -21v4" transform="rotate(15)" stroke="#ff4000" opacity="1"/><path d="M0 -21v4" transform="rotate(30)" stroke="#ff8000" opacity="1"/><path d="M0 -21v4" transform="rotate(45)" stroke="#ffbf00" opacity="1"/><path d="M0 -21v4" transform="rotate(60)" stroke="#ffff00" opacity="1"/><path d="M0 -21v4" transform="rotate(75)" stroke="#bfff00" opacity="1"/><path d="M0 -21v4" transform="rotate(90)" stroke="#80ff00" opacity="1"/><path d="M0 -21v4" transform="rotate(105)" stroke="#40ff00" opacity="1"/><path d="M0 -21v4" transform="rotate(120)" stroke="#00ff00" opacity="1"/><path d="M0 -21v4" transform="rotate(135)" stroke="#00ff40" opacity="1"/><path d="M0 -21v4" transform="rotate(150)" stroke="#00ff80" opacity="1"/><path d="M0 -21v4" transform="rotate(165)" stroke="#00ffbf" opacity="1"/><path d="M0 -21v4" transform="rotate(180)" stroke="#00ffff" opacity="1"/><path d="M0 -21v4" transform="rotate(195)" stroke="#00bfff" opacity="1"/><path d="M0 -21v4" transform="rotate(210)" stroke="#0080ff" opacity="1"/><path d="M0 -21v4" transform="rotate(225)" stroke="#0040ff" opacity="1"/><path d="M0 -21v4" transform="rotate(240)" stroke="#0000ff" opacity="1"/><path d="M0 -21v4" transform="rotate(255)" stroke="#4000ff" opacity="1"/><path d="M0 -21v4" transform="rotate(270)" stroke="#8000ff" opacity="1"/><path d="M0 -21v4" transform="rotate(285)" stroke="#bf00ff" opacity="1"/><path d="M0 -21v4" transform="rotate(300)" stroke="#ff00ff" opacity="1"/><path d="M0 -21v4" transform="rotate(315)" stroke="#ff00bf" opacity="1"/><path d="M0 -21v4" transform="rotate(330)" stroke="#ff0080" opacity="1"/><path d="M0 -21v4" transform="rotate(345)" stroke="#ff0040" opacity="1"/></g></g><text x="60" y="95">彩虹流转</text></g>
-<g transform="translate(957 180)" stroke-linecap="round" stroke-width="10">
-<path d="M0 -71v-13" transform="rotate(0)" stroke="#298bff"/>
-<path d="M0 -71v-13" transform="rotate(15)" stroke="#298bff"/>
-<path d="M0 -71v-13" transform="rotate(30)" stroke="#298bff"/>
-<path d="M0 -71v-13" transform="rotate(45)" stroke="#298bff"/>
-<path d="M0 -71v-13" transform="rotate(60)" stroke="#298bff"/>
-<path d="M0 -71v-13" transform="rotate(75)" stroke="#298bff"/>
-<path d="M0 -71v-13" transform="rotate(90)" stroke="#298bff"/>
-<path d="M0 -71v-13" transform="rotate(105)" stroke="#298bff"/>
-<path d="M0 -71v-13" transform="rotate(120)" stroke="#298bff"/>
-<path d="M0 -71v-13" transform="rotate(135)" stroke="#298bff"/>
-<path d="M0 -71v-13" transform="rotate(150)" stroke="#298bff"/>
-<path d="M0 -71v-13" transform="rotate(165)" stroke="#298bff"/>
-<path d="M0 -71v-13" transform="rotate(180)" stroke="#94c5ff"/>
-<path d="M0 -71v-13" transform="rotate(195)" stroke="#e0e8f4"/>
-<path d="M0 -71v-13" transform="rotate(210)" stroke="#e0e8f4"/>
-<path d="M0 -71v-13" transform="rotate(225)" stroke="#e0e8f4"/>
-<path d="M0 -71v-13" transform="rotate(240)" stroke="#e0e8f4"/>
-<path d="M0 -71v-13" transform="rotate(255)" stroke="#e0e8f4"/>
-<path d="M0 -71v-13" transform="rotate(270)" stroke="#e0e8f4"/>
-<path d="M0 -71v-13" transform="rotate(285)" stroke="#e0e8f4"/>
-<path d="M0 -71v-13" transform="rotate(300)" stroke="#e0e8f4"/>
-<path d="M0 -71v-13" transform="rotate(315)" stroke="#e0e8f4"/>
-<path d="M0 -71v-13" transform="rotate(330)" stroke="#e0e8f4"/>
-<path d="M0 -71v-13" transform="rotate(345)" stroke="#e0e8f4"/>
-<text y="10" font-weight="600" font-size="30">12:30</text></g>
-<text x="957" y="310" fill="#546880">第 13 颗亮度为 50%</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 360" width="1140" height="360" role="img" aria-labelledby="t d">
+<title id="t">开放灯 Ring 24 · 轻智能 App 的四种显示模式</title>
+<desc id="d">常亮和呼吸可以选灯，灯效提供七种动画，时钟上有一颗移动的秒针。</desc>
+<defs>
+  <linearGradient id="side"><stop stop-color="#9da5af"/><stop offset=".12" stop-color="#f1f3f6"/><stop offset=".5" stop-color="#dedfe3"/><stop offset=".94" stop-color="#b8bec7"/><stop offset="1" stop-color="#a2a6ae"/></linearGradient>
+  <linearGradient id="face" x1="0" x2=".95" y1="0" y2=".9"><stop stop-color="#fcfcfd"/><stop offset="1" stop-color="#e8ebee"/></linearGradient>
+  <filter id="shadow" x="-.4" width="1.8" y="-.8" height="2.6"><feGaussianBlur stdDeviation="8"/></filter>
+  <g id="housing">
+    <ellipse cy="39" rx="99" ry="51" filter="url(#shadow)" fill="#142748" opacity=".18"/>
+    <path d="M-107,0a107,58.5 0 1,0 214,0v29a107,58.5 0 1,1 -214,0Z" fill="url(#side)"/>
+    <ellipse rx="107" ry="58.5" cy="2" fill="#cbd1d7"/>
+    <ellipse rx="107" ry="58.5" fill="url(#face)" stroke="#dce0e4"/>
+    <path d="M-95 36l19 10v12l-19 -11z" fill="#c3c7cc"/>
+    <path d="M-92 42l12 6" stroke="#5c616a" stroke-width="6" stroke-linecap="round"/>
+    <path d="M-92 42l12 6" stroke="#1e293a" stroke-width="3" stroke-linecap="round"/>
+    <ellipse cx="-23" cy="29" rx="10" ry="5.6" fill="#7c8188"/>
+    <ellipse cx="-23" cy="26" rx="9" ry="4.8" fill="#fff" stroke="#d0d4da"/>
+    <text transform="translate(-36 15) rotate(28)" font-size="6" letter-spacing=".6" fill="#656872">HOLD PAIR</text>
+  </g>
+</defs>
+<rect width="1140" height="360" rx="24" fill="#edf3fb"/>
+<g font-family="Microsoft YaHei, PingFang SC, sans-serif" text-anchor="middle" fill="#182e4c">
+<g transform="translate(150 166)"><rect x="-131" y="-146" width="262" height="320" rx="20" fill="white"/><text y="-93" font-size="23" font-weight="600">常亮</text><use href="#housing"/>
+<rect transform="scale(1 .546) rotate(55.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#1485ff" opacity="1"/>
+<rect transform="scale(1 .546) rotate(160.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#1485ff" opacity="1"/>
+<rect transform="scale(1 .546) rotate(400.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#1485ff" opacity="1"/>
+<text y="137" font-size="17" fill="#455e7c">单独选灯或全选</text></g>
+<g transform="translate(430 166)"><rect x="-131" y="-146" width="262" height="320" rx="20" fill="white"/><text y="-93" font-size="23" font-weight="600">呼吸</text><use href="#housing"/>
+<rect transform="scale(1 .546) rotate(55.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#9952fb" opacity="0.62"/>
+<rect transform="scale(1 .546) rotate(70.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#9952fb" opacity="0.62"/>
+<rect transform="scale(1 .546) rotate(85.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#9952fb" opacity="0.62"/>
+<rect transform="scale(1 .546) rotate(100.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#9952fb" opacity="0.62"/>
+<rect transform="scale(1 .546) rotate(115.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#9952fb" opacity="0.62"/>
+<rect transform="scale(1 .546) rotate(130.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#9952fb" opacity="0.62"/>
+<rect transform="scale(1 .546) rotate(145.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#9952fb" opacity="0.62"/>
+<rect transform="scale(1 .546) rotate(160.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#9952fb" opacity="0.62"/>
+<rect transform="scale(1 .546) rotate(175.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#9952fb" opacity="0.62"/>
+<rect transform="scale(1 .546) rotate(190.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#9952fb" opacity="0.62"/>
+<rect transform="scale(1 .546) rotate(205.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#9952fb" opacity="0.62"/>
+<rect transform="scale(1 .546) rotate(220.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#9952fb" opacity="0.62"/>
+<rect transform="scale(1 .546) rotate(235.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#9952fb" opacity="0.62"/>
+<rect transform="scale(1 .546) rotate(250.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#9952fb" opacity="0.62"/>
+<rect transform="scale(1 .546) rotate(265.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#9952fb" opacity="0.62"/>
+<rect transform="scale(1 .546) rotate(280.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#9952fb" opacity="0.62"/>
+<rect transform="scale(1 .546) rotate(295.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#9952fb" opacity="0.62"/>
+<rect transform="scale(1 .546) rotate(310.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#9952fb" opacity="0.62"/>
+<rect transform="scale(1 .546) rotate(325.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#9952fb" opacity="0.62"/>
+<rect transform="scale(1 .546) rotate(340.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#9952fb" opacity="0.62"/>
+<rect transform="scale(1 .546) rotate(355.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#9952fb" opacity="0.62"/>
+<rect transform="scale(1 .546) rotate(370.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#9952fb" opacity="0.62"/>
+<rect transform="scale(1 .546) rotate(385.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#9952fb" opacity="0.62"/>
+<rect transform="scale(1 .546) rotate(400.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#9952fb" opacity="0.62"/>
+<text y="137" font-size="17" fill="#455e7c">亮度随节奏变化</text></g>
+<g transform="translate(710 166)"><rect x="-131" y="-146" width="262" height="320" rx="20" fill="white"/><text y="-93" font-size="23" font-weight="600">灯效</text><use href="#housing"/>
+<rect transform="scale(1 .546) rotate(55.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#fa0c0c" opacity="1"/>
+<rect transform="scale(1 .546) rotate(70.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#fa480c" opacity="1"/>
+<rect transform="scale(1 .546) rotate(85.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#fa830c" opacity="1"/>
+<rect transform="scale(1 .546) rotate(100.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#fabf0c" opacity="1"/>
+<rect transform="scale(1 .546) rotate(115.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#fafa0c" opacity="1"/>
+<rect transform="scale(1 .546) rotate(130.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#bffa0c" opacity="1"/>
+<rect transform="scale(1 .546) rotate(145.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#83fa0c" opacity="1"/>
+<rect transform="scale(1 .546) rotate(160.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#48fa0c" opacity="1"/>
+<rect transform="scale(1 .546) rotate(175.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#0cfa0c" opacity="1"/>
+<rect transform="scale(1 .546) rotate(190.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#0cfa48" opacity="1"/>
+<rect transform="scale(1 .546) rotate(205.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#0cfa83" opacity="1"/>
+<rect transform="scale(1 .546) rotate(220.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#0cfabf" opacity="1"/>
+<rect transform="scale(1 .546) rotate(235.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#0cfafa" opacity="1"/>
+<rect transform="scale(1 .546) rotate(250.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#0cbffa" opacity="1"/>
+<rect transform="scale(1 .546) rotate(265.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#0c83fa" opacity="1"/>
+<rect transform="scale(1 .546) rotate(280.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#0c48fa" opacity="1"/>
+<rect transform="scale(1 .546) rotate(295.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#0c0cfa" opacity="1"/>
+<rect transform="scale(1 .546) rotate(310.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#480cfa" opacity="1"/>
+<rect transform="scale(1 .546) rotate(325.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#830cfa" opacity="1"/>
+<rect transform="scale(1 .546) rotate(340.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#bf0cfa" opacity="1"/>
+<rect transform="scale(1 .546) rotate(355.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#fa0cfa" opacity="1"/>
+<rect transform="scale(1 .546) rotate(370.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#fa0cbf" opacity="1"/>
+<rect transform="scale(1 .546) rotate(385.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#fa0c83" opacity="1"/>
+<rect transform="scale(1 .546) rotate(400.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#fa0c48" opacity="1"/>
+<text y="137" font-size="17" fill="#455e7c">七种动态灯效</text></g>
+<g transform="translate(990 166)"><rect x="-131" y="-146" width="262" height="320" rx="20" fill="white"/><text y="-93" font-size="23" font-weight="600">时钟</text><use href="#housing"/>
+<rect transform="scale(1 .546) rotate(55.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#1485ff" opacity="1"/>
+<rect transform="scale(1 .546) rotate(70.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#1485ff" opacity="1"/>
+<rect transform="scale(1 .546) rotate(85.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#1485ff" opacity="1"/>
+<rect transform="scale(1 .546) rotate(100.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#1485ff" opacity="1"/>
+<rect transform="scale(1 .546) rotate(115.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#1485ff" opacity="1"/>
+<rect transform="scale(1 .546) rotate(130.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#1485ff" opacity="1"/>
+<rect transform="scale(1 .546) rotate(145.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#1485ff" opacity="1"/>
+<rect transform="scale(1 .546) rotate(160.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#1485ff" opacity="1"/>
+<rect transform="scale(1 .546) rotate(175.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#1485ff" opacity="1"/>
+<rect transform="scale(1 .546) rotate(190.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#1485ff" opacity="1"/>
+<rect transform="scale(1 .546) rotate(205.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#1485ff" opacity="1"/>
+<rect transform="scale(1 .546) rotate(220.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#1485ff" opacity="1"/>
+<rect transform="scale(1 .546) rotate(235.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#1485ff" opacity="0.5"/>
+<rect transform="scale(1 .546) rotate(310.7)" x="-2.5" y="-99" width="5" height="12" rx="2.5" fill="#ff8500" opacity="1"/>
+<text y="137" font-size="17" fill="#455e7c">对比色秒针走一圈</text></g>
 </g></svg>

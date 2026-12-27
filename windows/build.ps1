@@ -54,11 +54,11 @@ try {
     if ($LASTEXITCODE) { throw 'Artwork generation failed.' }
     Invoke-SignalCompile @('/target:winexe',"/win32icon:$out\LightSmart.ico",'/win32manifest:app.manifest',
         "/out:$out\app\LightSmart.Signal.exe","/resource:$out\LightSmart.ico,App.ico",
-        '/resource:src\Setup.xaml,Setup.xaml',"/resource:$out\App.png,App.png","/resource:$out\Light.png,Light.png",
+        '/resource:src\Setup.xaml,Setup.xaml',"/resource:$out\App.png,App.png",'/resource:src\ProductSignalOff.png,Light.png','/resource:src\ProductSignalRing24.png,Ring.png',
         "/r:$framework\WPF\PresentationFramework.dll","/r:$framework\WPF\PresentationCore.dll",
         "/r:$framework\WPF\WindowsBase.dll","/r:$framework\System.Xaml.dll","/r:$framework\System.Web.Extensions.dll",
-        'src\Setup.cs')
-    foreach ($name in @('__main__.py','device.py','configurator.py','live.py','resume.py','instructions.json')) {
+        'src\Setup.cs','src\Ring.cs')
+    foreach ($name in @('__main__.py','device.py','configurator.py','live.py','resume.py','ring_desktop.py','ring_client.py','events.py','client.py','instructions.json')) {
         Copy-Item -LiteralPath "src\$name" -Destination $app
     }
     $entries = foreach ($file in Get-ChildItem -LiteralPath $app -Recurse -File | Sort-Object FullName) {

@@ -23,7 +23,7 @@ RECEIPT = device.STATE / 'setup.json'
 EVENTS = {'userPromptSubmit', 'postToolUse', 'preModelRequest',
           'stop', 'interrupt', 'sessionEnd'}
 PROBLEMS = {'missing', 'vault_error', 'bad_key', 'bad_state', 'wrong_device', 'unsupported',
-            'offline', 'pending', 'not_applied', 'receipt_error', 'region_mismatch'}
+            'offline', 'pending', 'not_applied', 'receipt_error', 'region_mismatch', 'choose_device'}
 
 
 def desktop_exe():
@@ -189,7 +189,7 @@ def record_trial(path, state, stamp=None, action=None):
 
 def saved():
     try:
-        return device.load()
+        return device.load(allow_ring=True)
     except device.Problem as e:
         if str(e) != 'missing':
             raise
@@ -215,7 +215,9 @@ def credentials(values, old):
 
 
 def describe(cfg, out, verified):
-    region, key, identifier = device.valid(*cfg)
+    region, key, identifier = device.valid(*cfg)[:3]
+    if len(cfg)==4:out['ring']=True
+    else:out.pop('ring',None)
     out.update(stored=True, region=region, tested=verified, savedId=identifier,
                maskedKey=key[:10] + '********' + key[-4:])
 
@@ -244,14 +246,31 @@ def configure(action, values, old, out):
     else:
         if not old:
             raise device.Problem('missing')
+        if len(old)!=3:
+            raise device.Problem('wrong_device')
         region, key, identifier = old
         if values.get('deviceId', identifier) != identifier:
             raise device.Problem('wrong_device')
-    cfg, lamp = device.identify(region, key, identifier)
+    lights = device.discover(region, key, check_server=False)
+    cfg, lamp = device.identify(region, key, identifier, lights)
+    if action == 'save':
+        if values.get('selection') != device.selection(lights) or values.get('ring') is not (len(cfg)==4):
+            raise device.Problem('choose_device')
+    elif action == 'connect' or device.needs_choice(cfg, lights):
+        raise device.Problem('choose_device')
     if lamp['state'] != 'ready':
         raise device.Problem(lamp['state'])
+    if len(cfg)==4 and action!='save':
+        raise device.Problem('wrong_device')
     if action == 'save':
+        if len(cfg)==4:
+            import ring_desktop
+            ring_desktop.read_plan(cfg)
         persist(cfg, old)
+        device.remember_choice(cfg, lights)
+        if len(cfg)==4 or old and len(old)==4:
+            import ring_desktop
+            ring_desktop.switch(old,cfg)
         describe(cfg, out, old == cfg and out['tested'])
         if old != cfg:
             record_trial(device.STATE / 'activity.sqlite', None)
@@ -281,7 +300,17 @@ def run(action, values):
             describe(old, out, tested())
         if action == 'discover':
             out['lights'] = device.discover(*credentials(values, old))
+            out['selection'] = device.selection(out['lights'])
+            out['choose'] = bool(old and values.get('useSaved') and device.needs_choice(old, out['lights']))
             out['result'] = 'ok'
+        elif action in ('pause','join'):
+            if (not old or len(old)!=4 or old[2]!=values.get('deviceId')
+                    or old[0]!=values.get('region') or saved()!=old):
+                raise device.Problem('wrong_device')
+            import ring_desktop
+            if action == 'join':
+                device.authorize(old)
+            out['result']=ring_desktop.toggle(old,action=='join')
         elif action in ('test', 'connect', 'save'):
             out['result'] = configure(action, values, old, out)
         elif action not in ('status', 'trust'):

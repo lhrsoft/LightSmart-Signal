@@ -60,7 +60,8 @@ def ready(cfg):
         return False
     api=matches[0].get('api') or {}
     return (api.get('online') is True and api.get('busy') is False and
-            api.get('signalEffectVersion')==1 and 'color' in api.get('kinds',[]))
+            api.get('signalEffectVersion')==1 and 'color' in api.get('kinds',[])
+            and 'ringVersion' not in api and 'taskSlots' not in api)
 
 
 def poll(path, now=None):
