@@ -9,6 +9,7 @@ using System.Windows.Shapes;
 using System.Windows.Threading;
 
 partial class LiveState {
+    public bool canDisplay {get;set;}
     public int hosts {get;set;}
     public string slots {get;set;}
     public string mode {get;set;}
@@ -24,7 +25,8 @@ partial class LiveState {
 
 partial class Setup {
     bool isRing;
-    int highlighted=-1;
+    int highlighted=-1,trialSlot=0,notice=0;
+    bool ringNotice;
     readonly DispatcherTimer ringTimer=new DispatcherTimer();
     readonly Grid[] cells=new Grid[24];
     readonly Rectangle[] marks=new Rectangle[24];
@@ -62,6 +64,7 @@ partial class Setup {
         }
         ringTimer.Interval=TimeSpan.FromMilliseconds(50);
         ringTimer.Tick+=delegate{DrawRing((DateTime.UtcNow.Ticks/10000L%360000L)/1000.0);};
+        Btn("ResumeTasks").Click+=delegate{SendRing(-1);};
         Btn("Membership").Click+=delegate{ToggleHost();};
         ProductMode(false);
     }
@@ -72,25 +75,29 @@ partial class Setup {
         Text("ProductUse").Text=ring?"同时查看多个 AI，最多 24 个任务":"用灯色显示 AI 工作状态";
         Text("ProductBoard").Text=ring?"一颗灯显示一项任务":"采用通用 ESP32 开发板";
         Text("ProductFeatures").Text=ring?"支持常亮、呼吸、灯效和时钟":"固件和外壳开源，无需二次开发";
-        Text("ActionTitle").Text=ring?"点选状态预览，再点一次返回":"点选状态试灯并通知手机";
+        Text("ActionTitle").Text=ring?"点选状态，用空闲灯位试灯 8 秒":"点选状态试灯并通知手机";
         for(int i=0;i<4;i++){
             counters[i].Visibility=ring?Visibility.Visible:Visibility.Collapsed;
             if(!ring)choices[i].IsEnabled=true;
             ((StackPanel)choices[i].Content).Width=ring?114:88;
-            string hint=modes[i]+(ring?"，仅在本机预览":"，同时向手机发送测试通知");
+            string hint=modes[i]+(ring?"，切回 AI 状态并试灯 8 秒":"，同时向手机发送测试通知");
             choices[i].ToolTip=hint;
             System.Windows.Automation.AutomationProperties.SetName(choices[i],names[i]+"，"+hint);
         }
         if(page!="Guide"||!ring){
-            ringTimer.Stop();highlighted=-1;
+            ringTimer.Stop();ClearTrial();
             for(int i=0;i<24;i++){
                 cells[i].Opacity=ring && page=="Form"?1:0;
                 if(cells[i].Opacity>0)Paint(i,Rainbow(i/24.0));
             }
         }
     }
+    void ClearTrial(){
+        ++notice;ringNotice=false;highlighted=-1;trialSlot=0;
+    }
     void ClearRing(){
-        highlighted=-1;
+        ClearTrial();
+        Show("ResumeTasks",false);
         ringTimer.Stop();
         for(int i=0;i<4;i++)counters[i].Text="";
         for(int i=0;i<24;i++)cells[i].Opacity=0;
@@ -103,13 +110,39 @@ partial class Setup {
         Text("RingDetail").Text="";
         Text("Local").Text=Text("Hosts").Text="—";
     }
-    void PreviewState(int i){
-        if(latest==null || latest.result!="plan")return;
-        highlighted=highlighted==i?-1:i;
-        DisplayRing(latest);
+    bool RingReady(LiveState s){
+        return s!=null&&s.result=="plan"&&s.canDisplay&&s.joined&&s.allocation=="active"&&s.online=="ready";
+    }
+    async void RingResult(int index,ConfigResult answer){
+        ClearTrial();
+        int ticket=notice;
+        ringNotice=true;
+        if(answer.result=="trial" && index>=0 && answer.trialSlot>=1 && answer.trialSlot<=24){
+            highlighted=index;trialSlot=answer.trialSlot;
+            Feedback("已发送「"+names[index]+"」至 "+trialSlot+" 号灯，约 8 秒后结束。",PrimaryColor);
+        }else if(answer.result=="resumed")Feedback("已切回 AI 状态，空闲时灯环熄灭。",Green);
+        else if(answer.result=="occupied")Feedback("已恢复 AI 状态，本机灯位已满，未试灯。");
+        else Feedback(Explain(answer.result),Error);
+        await Task.Delay(highlighted>=0?8000:5500);
+        if(ticket!=notice||closed||page!="Guide"||!isRing)return;
+        ClearTrial();
+        if(latest!=null&&!busy)DisplayRing(latest);
+    }
+    async void SendRing(int index){
+        if(preview||busy||!isRing||!RingReady(latest))return;
+        string id=savedId,region=lastRegion,action=index<0?"resume_tasks":"trial";
+        string state=index<0?"":states[index];
+        ++subscription;ClearTrial();Busy(true,"");
+        Feedback(index<0?"正在恢复 AI 状态…":"正在发送「"+names[index]+"」…",PrimaryColor);
+        ConfigResult answer=await Task.Run(()=>Call(action,"",region,true,id,state));
+        Busy(false,"");
+        if(closed||!isRing||id!=savedId||region!=lastRegion||page!="Guide")return;
+        RingResult(index,answer);
+        Watch();
     }
     async void ToggleHost(){
         if(preview||busy||!isRing||latest==null||latest.result!="plan")return;
+        ClearTrial();
         bool join=!latest.joined;
         Busy(true,"");++subscription;
         Feedback(join?"正在连接这台主机…":"正在释放本机灯位…",PrimaryColor);
@@ -126,7 +159,8 @@ partial class Setup {
         latest=s;
         bool valid=s.result=="plan"&&s.slots!=null&&s.slots.Length==24;
         bool online=valid&&s.online=="ready";
-        if(!valid)highlighted=-1;
+        if(!online || !s.joined || (highlighted>=0 && (s.mode!="tasks" || s.slots[trialSlot-1]!='0' ||
+            trialSlot<s.first || trialSlot>=s.first+s.count)))ClearTrial();
         var badge=Find<Border>("SavedBadge");
         badge.Background=Ink(!online?"#EEF2F6":"#E3F7F0");
         Text("SavedText").Text=!valid?"待同步":online?"在线":"离线";
@@ -154,22 +188,27 @@ partial class Setup {
             default:local="未连接";break;
         }
         Text("Local").Text=local;
-        Show("RingCloseTip",valid&&s.joined&&s.allocation=="active");
+        bool manual=RingReady(s)&&s.mode!="tasks";
+        Show("ResumeTasks",manual);
+        Show("RingCloseTip",!manual&&valid&&s.joined&&s.allocation=="active");
+        Text("ActionTitle").Text=manual?"点选状态，切回 AI 并试灯 8 秒":"点选状态，用空闲灯位试灯 8 秒";
         for(int i=0;i<4;i++){
             int count=valid?s.slots.Count(x=>x=='1'+i):0;
             counters[i].Text=valid?count.ToString():"—";
-            choices[i].IsEnabled=valid;
+            choices[i].IsEnabled=RingReady(s);
             choices[i].Background=Ink(i==highlighted?"#1D385A":"#FBFDFF");
             choices[i].Foreground=Ink(i==highlighted?"#FFFFFF":"#203B61");
-            System.Windows.Automation.AutomationProperties.SetName(choices[i],names[i]+"，"+count+" 项，"+modes[i]+"，本机预览");
+            System.Windows.Automation.AutomationProperties.SetName(choices[i],names[i]+"，"+count+" 项，"+modes[i]+"，实灯试亮 8 秒");
         }
-        if(highlighted>=0)Feedback(modes[highlighted]+"预览，实灯不变。",PrimaryColor);
+        if(ringNotice){ /* 保留本次操作回执，待试灯结束或切换目标后清除。 */ }
         else if(!valid)Feedback("请检查网络，稍后自动重试。",Error);
         else if(!online)Feedback("灯环离线，仅显示云端记录。");
         else if(s.allocation=="full")Feedback("最多连接 4 台主机，请先断开一台再试。",Error);
         else if(s.allocation=="stopped")Feedback("联动已停止，点击「连接本机」重试。",Error);
         else if(!s.joined)Feedback("点「连接本机」自动分配灯位。");
-        else if(s.mode!="tasks")Feedback("在轻智能打开灯环，点 ⓘ → 恢复 AI 状态灯。");
+        else if(!s.canDisplay)Feedback("请先在轻智能中更新灯环固件，才能试灯。");
+        else if(manual)Feedback("手机灯效正在播放，AI 任务仍在同步。");
+        else if(s.mode=="tasks"&&s.slots.All(ch=>ch=='0'))Feedback("当前没有任务，灯环熄灭。可点左侧状态试灯。");
         else Feedback("");
         DrawRing(preview ? .25 : (DateTime.UtcNow.Ticks/10000L%360000L)/1000.0);
         if(!preview && SystemParameters.ClientAreaAnimation && page=="Guide" && valid &&
@@ -204,14 +243,12 @@ partial class Setup {
         double phase=time/period%1;
         double level=Math.Max(.01,Math.Min(1,s.level/100.0));
         Color chosen=Ink("#"+s.color).Color;
-        bool hasMatch=highlighted>=0&&s.slots.Contains((char)('1'+highlighted));
         for(int i=0;i<24;i++){
             double amount=level;
             Color color=chosen;
             int slot=s.slots[i]-'1';
             int distance=((int)(phase*24)+24-i)%24;
-            if(highlighted>=0){
-                if(hasMatch?slot!=highlighted:i!=Math.Max(0,s.first-1))amount=0;
+            if(highlighted>=0 && trialSlot==i+1 && s.mode=="tasks" && slot<0){
                 color=palette[highlighted];
                 if(highlighted<2)amount*=.58+.42*Math.Cos(time*Math.PI/2);
             }else switch(s.mode){

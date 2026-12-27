@@ -22,7 +22,7 @@ using System.Runtime.InteropServices;
 
 [assembly:AssemblyTitle("轻智能 · Codex 状态灯")]
 [assembly:AssemblyProduct("轻智能")]
-[assembly:AssemblyVersion("1.5.0.0")]
+[assembly:AssemblyVersion("1.5.1.0")]
 
 partial class LiveState {
     public string phase {get;set;}
@@ -48,6 +48,7 @@ class SignalChoice {
 }
 
 class ConfigResult {
+    public int trialSlot {get;set;}
     public string selection {get;set;}
     public bool choose {get;set;}
     public bool ring {get;set;}
@@ -221,7 +222,7 @@ partial class Setup {
         primary.IsEnabled=item.state=="ready";
         ProductMode(item.ring);
         if(!primary.IsEnabled)Tell(item.ring&&item.state=="unsupported"?"请在轻智能更新灯环固件。":Explain(item.state),Error);
-        else Tell(item.ring?"每个任务占一颗灯。请勿在本机重复连接插件。":"这盏灯将显示本机 Codex 的工作状态。");
+        else Tell(item.ring?"确认后切回 AI 状态，每个任务占一颗灯。":"这盏灯将显示本机 Codex 的工作状态。");
     }
     async void Discover(bool refresh){
         if(page!="Form"||busy)return;
@@ -534,6 +535,8 @@ partial class Setup {
     }
     static string Explain(string result){
         switch(result){
+            case "full":return "主机已满，请先断开一台电脑。";
+            case "not_joined":return "请先连接本机，再试灯。";
             case "missing":return "此用户尚未保存开发者 Key，请重新配置连接。";
             case "choose_device":return "设备列表已变化，请刷新并重新确认要使用的灯。";
             case "bad_key":return "请填入以 ls_key_ 开头的 50 位开发者 Key。";
@@ -666,7 +669,7 @@ partial class Setup {
     }
     async void SendState(int i){
         if(busy||page!="Guide"||!stored)return;
-        if(isRing){PreviewState(i);return;}
+        if(isRing){SendRing(i);return;}
         string id=savedId, region=lastRegion, state=states[i];
         Busy(true,"");
         Feedback("正在测试「"+names[i]+"」…",PrimaryColor);

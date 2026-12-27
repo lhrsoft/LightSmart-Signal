@@ -1,4 +1,4 @@
-"""Ring24 desktop adapter. The live view only GETs a plan. Tests never post snapshots."""
+"""Ring24 desktop adapter. Watching a plan is read-only. Only user actions select AI display."""
 from contextlib import closing
 from datetime import datetime
 import json
@@ -82,33 +82,62 @@ def read_plan(cfg, now=None):
         if not isinstance(zone,str) or len(zone)>64:raise ValueError
         minute=clock_minutes(zone, time.time() if now is None else now)
     result=dict(result='plan',source='ring',online='ready' if plan['online'] else 'offline',
-                hosts=n,slots=slots,mode=d['mode'],color=f"{d['rgb']:06X}",
+                hosts=n,slots=slots,mode=d['mode'],canDisplay='display' in plan,color=f"{d['rgb']:06X}",
                 level=d['brightness'],speed=d['speed'],minute=minute,mask=mask)
     return result,parts
 
 
+def show_tasks(db,cfg,request):
+    try:
+        reply=ring.deliver(db,settings(cfg),time.time(),task_display=request)
+    except ring.SourceLimit:
+        raise device.Problem('full') from None
+    except ring.RateLimit:
+        raise device.Problem('http_429') from None
+    if not reply:
+        raise device.Problem('not_joined')
+    return reply['trialSlot']
+
+
+def trial(cfg,state):
+    if state not in (*ring.STATES,'resume'):
+        raise device.Problem('bad_state')
+    if device.load(allow_ring=True)!=cfg:
+        raise device.Problem('wrong_device')
+    with closing(ring.database()) as db:
+        slot=show_tasks(db,cfg,state)
+        ring.ensure_worker()
+        return slot
+
+
+def connect(db,cfg,plan):
+    ring.configure(db,ring.target(settings(cfg)))
+    # 仅在用户点击连接时切换显示，定时续租、启动及查看页面都保持手机选择。
+    if plan['canDisplay']:
+        show_tasks(db,cfg,'resume')
+    ring.ensure_worker()
+
+
 def toggle(cfg,enabled):
     s=settings(cfg)
-    if enabled:read_plan(cfg)
+    if enabled:plan=read_plan(cfg)[0]
     if device.load(allow_ring=True)!=cfg:raise device.Problem('wrong_device')
     with closing(ring.database()) as db:
         if enabled:
-            ring.configure(db,ring.target(s))
-            ring.ensure_worker()
+            connect(db,cfg,plan)
             return 'joining'
         row=db.execute('SELECT lamp FROM local_ring').fetchone()
         if not row or row[0]!=ring.target(s):raise device.Problem('wrong_device')
         return 'paused' if ring.disconnect(db,s,time.time()) else 'releasing'
 
 
-def switch(old,cfg):
+def switch(old,cfg,plan):
     if device.load(allow_ring=True)!=cfg:raise device.Problem('wrong_device')
     with closing(ring.database()) as db:
         if old and len(old)==4 and old[:3:2]!=cfg[:3:2]:
             ring.disconnect(db,settings(old),time.time())
         if len(cfg)==4:
-            ring.configure(db,ring.target(settings(cfg)))
-            ring.ensure_worker()
+            connect(db,cfg,plan)
 
 
 def handle(cfg,event):

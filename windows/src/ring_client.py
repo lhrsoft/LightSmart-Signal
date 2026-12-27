@@ -205,8 +205,10 @@ def disconnect(db, settings, now, transport=post_snapshot):
         return False
 
 
-def deliver(db, settings, now, transport=post_snapshot):
-    """Called only under the per-computer worker lock. Never hold the task DB across I/O."""
+def deliver(db, settings, now, transport=post_snapshot, *, task_display=None):
+    """A user action may send a fresh snapshot. Renewals never repeat the action."""
+    if task_display is not None and task_display not in (*STATES, 'resume'):
+        raise device.Problem('bad_state')
     lamp = target(settings)
     with db:
         db.execute("BEGIN IMMEDIATE")
@@ -220,11 +222,13 @@ def deliver(db, settings, now, transport=post_snapshot):
         # A logged-in computer keeps its share even when the task list is empty.
         packet = dict(sourceID=source, start=start, count=count, tasks=items, online=True)
         fingerprint = events.fingerprint(json.dumps(packet))
-        if fingerprint == last and now - updated < LEASE_REFRESH:
+        if task_display is None and fingerprint == last and now - updated < LEASE_REFRESH:
             return True
         seq = max(seq + 1, int(now * 1000))
         db.execute("UPDATE local_ring SET seq=?", (seq,))
     packet["sequence"] = seq
+    if task_display is not None:
+        packet["taskDisplay"] = task_display
     try:
         answer = transport(settings, ROUTE.format(settings.device), packet)
     except SourceLimit:
@@ -244,6 +248,13 @@ def deliver(db, settings, now, transport=post_snapshot):
                 (json.dumps({"error":"rate","at":int(now)}),lamp,source,seq))
         raise
     part = assigned_range(answer)
+    if task_display is not None:
+        slot = answer.get("trialSlot")
+        if (answer.get("online") is not True or answer.get("taskDisplay") != "tasks" or
+                type(slot) is not int or (slot != 0 and
+                (task_display == 'resume' or not part["start"] <= slot < part["start"] + part["count"]
+                 or answer["slots"][slot-1] != "0"))):
+            raise device.Problem('receipt_error')
     if type(answer.get("overflow")) is not int or answer["overflow"] < 0:
         raise ValueError("Invalid ring reply")
     info = {"slots":answer["slots"], "overflow":excess+answer["overflow"], "at":int(now),
@@ -252,7 +263,7 @@ def deliver(db, settings, now, transport=post_snapshot):
         db.execute("""UPDATE local_ring SET sent=?,updated=?,ack=?
             WHERE lamp=? AND source=? AND start=? AND count=? AND seq=?""",
             (fingerprint, now, json.dumps(info), lamp, source, start, count, seq))
-    return True
+    return {"trialSlot":slot} if task_display is not None else True
 
 
 def worker(directory=DATA):

@@ -23,7 +23,7 @@ RECEIPT = device.STATE / 'setup.json'
 EVENTS = {'userPromptSubmit', 'postToolUse', 'preModelRequest',
           'stop', 'interrupt', 'sessionEnd'}
 PROBLEMS = {'missing', 'vault_error', 'bad_key', 'bad_state', 'wrong_device', 'unsupported',
-            'offline', 'pending', 'not_applied', 'receipt_error', 'region_mismatch', 'choose_device'}
+            'offline', 'pending', 'not_applied', 'receipt_error', 'region_mismatch', 'choose_device', 'full', 'not_joined'}
 
 
 def desktop_exe():
@@ -265,12 +265,12 @@ def configure(action, values, old, out):
     if action == 'save':
         if len(cfg)==4:
             import ring_desktop
-            ring_desktop.read_plan(cfg)
+            plan=ring_desktop.read_plan(cfg)[0]
         persist(cfg, old)
         device.remember_choice(cfg, lights)
         if len(cfg)==4 or old and len(old)==4:
             import ring_desktop
-            ring_desktop.switch(old,cfg)
+            ring_desktop.switch(old,cfg,plan if len(cfg)==4 else None)
         describe(cfg, out, old == cfg and out['tested'])
         if old != cfg:
             record_trial(device.STATE / 'activity.sqlite', None)
@@ -303,14 +303,21 @@ def run(action, values):
             out['selection'] = device.selection(out['lights'])
             out['choose'] = bool(old and values.get('useSaved') and device.needs_choice(old, out['lights']))
             out['result'] = 'ok'
-        elif action in ('pause','join'):
+        elif action in ('pause','join','trial','resume_tasks'):
             if (not old or len(old)!=4 or old[2]!=values.get('deviceId')
                     or old[0]!=values.get('region') or saved()!=old):
                 raise device.Problem('wrong_device')
             import ring_desktop
-            if action == 'join':
-                device.authorize(old)
-            out['result']=ring_desktop.toggle(old,action=='join')
+            if action in ('trial','resume_tasks'):
+                state=values.get('state')
+                if action=='trial' and (not isinstance(state,str) or state not in device.STATES):
+                    raise device.Problem('bad_state')
+                out['trialSlot']=ring_desktop.trial(old,'resume' if action=='resume_tasks' else state)
+                out['result']='resumed' if action=='resume_tasks' else 'trial' if out['trialSlot'] else 'occupied'
+            else:
+                if action == 'join':
+                    device.authorize(old)
+                out['result']=ring_desktop.toggle(old,action=='join')
         elif action in ('test', 'connect', 'save'):
             out['result'] = configure(action, values, old, out)
         elif action not in ('status', 'trust'):

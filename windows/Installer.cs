@@ -14,7 +14,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("轻智能 · Codex 状态灯")]
 [assembly: AssemblyProduct("轻智能")]
-[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.5.1.0")]
 internal static class Installer {
     const string Package = "LightSmart.Signal";
     const string App = Package + ".exe";

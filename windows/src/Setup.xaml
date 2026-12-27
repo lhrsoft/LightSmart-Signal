@@ -248,6 +248,7 @@
        <TextBlock FontSize="14" Foreground="#425D7C" Text="这台主机"/>
        <TextBlock x:Name="Local" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Right" Text="—"/>
       </Grid>
+      <Button x:Name="ResumeTasks" Content="恢复 AI 状态灯" Visibility="Collapsed" HorizontalAlignment="Center" Style="{StaticResource Link}" Margin="0,4,0,0"/>
       <TextBlock x:Name="RingCloseTip" Visibility="Collapsed" Margin="0,14,0,0" TextAlignment="Center" Style="{StaticResource Sub}" Text="{Binding Text, ElementName=CloseTip}"/>
      </StackPanel>
     </Border>
