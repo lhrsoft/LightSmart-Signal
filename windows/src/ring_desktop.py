@@ -137,7 +137,13 @@ def switch(old,cfg,plan):
         if old and len(old)>=4 and (len(cfg)==3 or old[:3:2]!=cfg[:3:2]):
             ring.disconnect(db,settings(old),time.time())
         if len(cfg)>=4:
-            connect(db,cfg,plan)
+            # 仅增减 01 时复用已有租约和回执，避免旧后台与新窗口同时提交恢复命令。
+            current=db.execute('SELECT lamp,enabled FROM local_ring').fetchone()
+            if (old and len(old)>=4 and old[:4]==cfg[:4] and plan.get('mode')=='tasks'
+                    and current==(ring.target(settings(cfg)),1)):
+                ring.ensure_worker()
+            else:
+                connect(db,cfg,plan)
 
 
 def handle(cfg,event):
@@ -146,7 +152,14 @@ def handle(cfg,event):
         local=db.execute('SELECT lamp FROM local_ring WHERE enabled=1').fetchone()
         if local!=(ring.target(settings(cfg)),):return
         if ring.accept(db,event,time.time()):
-            ring.ensure_worker()
+            # 问题和回答不能只等下一轮心跳，快速回复可能把中间状态合并掉。
+            immediate=(event.get('hook_event_name')=='PostToolUse' or
+                       event.get('hook_event_name')=='UserPromptSubmit' and ring.events.answers(event.get('prompt')))
+            try:
+                if immediate:
+                    ring.deliver(db,settings(cfg),time.time())
+            finally:
+                ring.ensure_worker()
 
 
 def allocation(cfg,parts,now=None):

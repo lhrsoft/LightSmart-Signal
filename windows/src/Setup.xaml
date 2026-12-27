@@ -121,9 +121,9 @@
   <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto" MinHeight="46"/></Grid.RowDefinitions>
   <Grid>
    <StackPanel x:Name="Form" Visibility="Collapsed">
-    <TextBlock Style="{StaticResource Title}" Height="35" x:Name="FormTitle" Text="连接开放灯"/>
-    <TextBlock x:Name="KeyPath" Style="{StaticResource Sub}" Margin="0,6,0,0" Text="轻智能 → 设置 → 开放 API → 创建或复制开发者 Key"/>
-    <Grid Margin="0,16,0,6">
+    <TextBlock Style="{StaticResource Title}" Height="32" x:Name="FormTitle" Text="连接开放灯"/>
+    <TextBlock x:Name="KeyPath" Style="{StaticResource Sub}" Margin="0,2,0,0" Text="轻智能 → 设置 → 开放 API → 创建或复制开发者 Key"/>
+    <Grid Margin="0,8,0,3">
      <TextBlock Style="{StaticResource Label}" Text="App 地区"/>
      <Border HorizontalAlignment="Right" Padding="3" Width="252" Height="39" CornerRadius="12" Background="#EFF3F9">
       <UniformGrid Columns="2">
@@ -132,11 +132,11 @@
       </UniformGrid>
      </Border>
     </Grid>
-    <Grid Height="29">
+    <Grid Height="25">
      <TextBlock Text="开发者 Key" Style="{StaticResource Label}"/>
      <TextBlock x:Name="KeyPrivacy" Style="{StaticResource Sub}" FontSize="12" HorizontalAlignment="Right" Text="仅保存在本机，请勿发到聊天里"/>
     </Grid>
-    <Border x:Name="KeyBorder" Margin="0,3,0,6" CornerRadius="11" BorderThickness="1.3" BorderBrush="#C7D5E8" Height="41" Background="#FAFCFF">
+    <Border x:Name="KeyBorder" Margin="0,1,0,3" CornerRadius="11" BorderThickness="1.3" BorderBrush="#C7D5E8" Height="41" Background="#FAFCFF">
      <Grid Margin="12,0,8,0">
       <PasswordBox x:Name="Key" FontFamily="Consolas" FontSize="14" PasswordChar="●" VerticalContentAlignment="Center" BorderThickness="0" Background="Transparent" Padding="0" Margin="0,0,98,0" AutomationProperties.Name="开发者 Key"/>
       <TextBlock x:Name="Hint" IsHitTestVisible="False" FontSize="13" Foreground="#6A7D99"/>
@@ -146,60 +146,54 @@
       </StackPanel>
      </Grid>
     </Border>
-    <Grid Height="29">
+    <Grid Height="25">
      <StackPanel Orientation="Horizontal">
       <TextBlock Text="接收状态的灯" Style="{StaticResource Label}"/>
       <TextBlock x:Name="Found" Margin="9,1,0,0" Style="{StaticResource Sub}"/>
      </StackPanel>
      <Button Style="{StaticResource Link}" x:Name="Refresh" Content="刷新" HorizontalAlignment="Right" Margin="0,0,-4,0"/>
     </Grid>
-    <Grid Height="42" Margin="0,3,0,7">
-     <ComboBox x:Name="Lights" AutomationProperties.Name="选择开放灯" MaxDropDownHeight="208" IsTextSearchEnabled="False">
-      <ComboBox.ItemTemplate>
-       <DataTemplate>
-        <Grid Height="34" Width="335">
-         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-         <TextBlock Text="{Binding label}" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding label}" Foreground="#193658" FontSize="14"/>
-         <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0">
-          <Ellipse Width="7" Height="7" Fill="{Binding tint}" Margin="0,0,5,0"/>
-          <TextBlock Text="{Binding stateText}" VerticalAlignment="Center" Foreground="{Binding tint}" FontSize="13"/>
-         </StackPanel>
-        </Grid>
-       </DataTemplate>
-      </ComboBox.ItemTemplate>
-      <ComboBox.ItemContainerStyle>
-       <Style TargetType="ComboBoxItem">
-        <Setter Property="Padding" Value="11,3"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-        <Setter Property="AutomationProperties.Name" Value="{Binding label}"/>
-       </Style>
-      </ComboBox.ItemContainerStyle>
-      <ComboBox.Template>
-       <ControlTemplate TargetType="ComboBox">
-        <Grid>
-         <ToggleButton Focusable="False" Cursor="Hand" IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" ClickMode="Press">
-          <ToggleButton.Template>
-           <ControlTemplate TargetType="ToggleButton">
-            <Border x:Name="ListBorder" BorderThickness="1.3" BorderBrush="#C7D5E8" CornerRadius="11" Background="#FAFCFF">
-             <Path HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0" Stroke="#57728F" StrokeThickness="1.7" Data="M 0,0 L 5,5 L 10,0"/>
+    <Grid Height="76" Margin="0,2,0,5">
+     <Border CornerRadius="11" BorderThickness="1" BorderBrush="#C7D5E8" Background="#FAFCFF">
+      <ListBox x:Name="Lights" AutomationProperties.Name="选择开放灯" SelectionMode="Multiple" BorderThickness="0" Background="Transparent" Padding="3,1" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto">
+       <ListBox.ItemContainerStyle>
+        <Style TargetType="ListBoxItem">
+         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+         <Setter Property="AutomationProperties.Name" Value="{Binding label}"/>
+         <Setter Property="Cursor" Value="Hand"/>
+         <Setter Property="Template">
+          <Setter.Value>
+           <ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="Row" CornerRadius="7" Background="Transparent" Height="36" Padding="9,0">
+             <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="27"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+              <Border x:Name="Box" Width="17" Height="17" CornerRadius="5" BorderThickness="1.25" BorderBrush="#93A8C0" HorizontalAlignment="Left" Background="White">
+               <Path x:Name="Tick" Visibility="Hidden" Stroke="White" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M 1 5 L 4.5 8.5 L 11 1" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+              <TextBlock Grid.Column="1" Text="{Binding label}" ToolTip="{Binding label}" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Foreground="#193658" FontSize="14"/>
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="8,0,0,0">
+               <Ellipse Width="7" Height="7" Fill="{Binding tint}" Margin="0,0,6,0"/>
+               <TextBlock Text="{Binding stateText}" VerticalAlignment="Center" Foreground="{Binding tint}" FontSize="13"/>
+              </StackPanel>
+             </Grid>
             </Border>
             <ControlTemplate.Triggers>
-             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ListBorder" Property="BorderBrush" Value="#126BE8"/></Trigger>
-             <Trigger Property="IsChecked" Value="True"><Setter TargetName="ListBorder" Property="BorderBrush" Value="#126BE8"/></Trigger>
+             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="#EFF4FA"/></Trigger>
+             <Trigger Property="IsSelected" Value="True">
+              <Setter TargetName="Row" Property="Background" Value="#E8F2FF"/>
+              <Setter TargetName="Box" Property="Background" Value="#126BE8"/>
+              <Setter TargetName="Box" Property="BorderBrush" Value="#126BE8"/>
+              <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+             </Trigger>
             </ControlTemplate.Triggers>
            </ControlTemplate>
-          </ToggleButton.Template>
-         </ToggleButton>
-         <ContentPresenter IsHitTestVisible="False" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" HorizontalAlignment="Left" Margin="13,0,31,0" VerticalAlignment="Center"/>
-         <Popup x:Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
-          <Border Background="White" CornerRadius="11" Margin="0,3" Padding="3" BorderThickness="1" BorderBrush="#CBDCF3" Width="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
-           <ScrollViewer CanContentScroll="True" MaxHeight="{TemplateBinding MaxDropDownHeight}" VerticalScrollBarVisibility="Auto"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>
-          </Border>
-         </Popup>
-        </Grid>
-       </ControlTemplate>
-      </ComboBox.Template>
-     </ComboBox>
-     <TextBlock x:Name="LampHint" Style="{StaticResource Sub}" IsHitTestVisible="False" Text="填好 Key 后自动查找" Margin="13,0,30,0"/>
+          </Setter.Value>
+         </Setter>
+        </Style>
+       </ListBox.ItemContainerStyle>
+      </ListBox>
+     </Border>
+     <TextBlock x:Name="LampHint" Style="{StaticResource Sub}" VerticalAlignment="Center" IsHitTestVisible="False" Text="填好 Key 后自动查找" Margin="13,0,30,0"/>
     </Grid>
    </StackPanel>
    <Grid x:Name="Guide" Visibility="Collapsed">
@@ -304,7 +298,7 @@
    <StackPanel x:Name="Error" Visibility="Collapsed">
     <TextBlock Style="{StaticResource Title}" Text="暂时无法读取配置"/>
    </StackPanel>
-   <TextBlock x:Name="Note" VerticalAlignment="Bottom" Height="43" LineHeight="19" Style="{StaticResource Sub}" AutomationProperties.LiveSetting="Polite"/>
+   <TextBlock x:Name="Note" VerticalAlignment="Bottom" Height="38" LineHeight="19" Style="{StaticResource Sub}" AutomationProperties.LiveSetting="Polite"/>
   </Grid>
   <StackPanel Grid.Row="1" x:Name="Receipt" Visibility="Collapsed" VerticalAlignment="Center">
    <TextBlock x:Name="Outcome" FontSize="14" Foreground="#435E7C" LineHeight="21" AutomationProperties.LiveSetting="Polite"/>

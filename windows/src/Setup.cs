@@ -22,7 +22,7 @@ using System.Runtime.InteropServices;
 
 [assembly:AssemblyTitle("轻智能 · Codex 状态灯")]
 [assembly:AssemblyProduct("轻智能")]
-[assembly:AssemblyVersion("1.6.0.0")]
+[assembly:AssemblyVersion("1.6.1.0")]
 
 partial class LiveState {
     public string phase {get;set;}
@@ -42,8 +42,6 @@ class SignalChoice {
     public string name {get;set;}
     public string state {get;set;}
     public bool phone {get;set;}
-    public string singleId {get;set;}
-    public string key {get{return singleId==null?id:id+"+"+singleId;}}
     public string label {get;set;}
     public string stateText {get{return state=="ready"?"在线":state=="offline"?"离线":state=="pending"?"设置中":"需升级";}}
     public string tint {get{return state=="ready"?"#08785D":state=="offline"?"#718399":"#9C590B";}}
@@ -84,7 +82,7 @@ partial class Setup {
     string page="", lastRegion="cn", savedId="", singleId="", mask="", lastChoice="";
     int lookup, titleRequest;
     bool replacing, suppress;
-    ComboBox lights;
+    ListBox lights;
     Dictionary<string,string> details;
     DateTime checkedAt=DateTime.MinValue;
     const string PrimaryColor="#126BE8", Muted="#526783", Green="#08785D", Error="#BB402A";
@@ -210,41 +208,43 @@ partial class Setup {
             Tell("在轻智能添加设备后点「刷新」。");
             return;
         }
-        foreach(var entry in list){
-            string label=DeviceLabel(entry,list);
-            string model=entry.ring?"Ring 24":"单灯";
-            entry.label=(entry.id==savedId && singleId=="" && UseSaved()?"当前 · ":"")+model+" · "+label;
-        }
-        var options=new List<SignalChoice>(list);
-        foreach(var ring in list.Where(v=>v.ring)){
-            foreach(var lamp in list.Where(v=>!v.ring)){
-                bool current=UseSaved() && ring.id==savedId && lamp.id==singleId;
-                options.Add(new SignalChoice {ring=true,id=ring.id,singleId=lamp.id,
-                    state=ring.state=="ready"?lamp.state:ring.state,
-                    label=(current?"当前 · ":"")+"双灯 · "+DeviceLabel(lamp,list)+" + "+DeviceLabel(ring,list)});
-            }
-        }
-        lights.ItemsSource=options.ToArray();lights.IsEnabled=true;
-        var selected=options.FirstOrDefault(v=>v.key==previous);
-        if(selected==null && list.Length==1 && previous=="" && (!UseSaved() || list[0].id==savedId))
-            selected=list[0];
-        if(selected!=null)lights.SelectedItem=selected;
-        else{
-            primary.IsEnabled=false;
-            Text("LampHint").Text="请选择接收 Codex 状态的灯";
-            Tell(options.Count>list.Length?"选「双灯」可同时使用开放灯 01 和 Ring 24。":"只向你确认的灯同步。离线时不会自动换灯。");
-        }
-    }
-    void Selected(){
-        var item=lights.SelectedItem as SignalChoice;
-        if(item==null||page!="Form"||busy)return;
-        lastChoice=item.key;
-        primary.Content=item.singleId!=null?"确认同时使用两盏灯":"确认使用这盏灯";
+        foreach(var entry in list)
+            entry.label=(entry.ring?"Ring 24":"开放灯 01")+" · "+DeviceLabel(entry,list);
+        selecting=true;
+        try{
+            lights.ItemsSource=list;
+            lights.IsEnabled=true;
+            var ids=previous.Split('+');
+            foreach(var entry in list)
+                if(ids.Contains(entry.id))lights.SelectedItems.Add(entry);
+            if(list.Length==1 && previous=="" && (!UseSaved()||list[0].id==savedId))
+                lights.SelectedItem=list[0];
+        }finally{selecting=false;}
         Show("LampHint",false);
-        primary.IsEnabled=item.state=="ready";
-        ProductMode(item.ring);
-        if(!primary.IsEnabled)Tell(item.ring&&item.state=="unsupported"?"请在轻智能更新灯环固件。":Explain(item.state),Error);
-        else Tell(item.singleId!=null?"01 显示汇总状态，Ring 24 切回 AI，每个任务一颗灯。":item.ring?"确认后切回 AI 状态，每个任务占一颗灯。":"这盏灯将显示本机 Codex 的工作状态。");
+        Selected(null);
+    }
+    bool selecting;
+    void Selected(SelectionChangedEventArgs change){
+        if(selecting||page!="Form"||busy)return;
+        if(change!=null && change.AddedItems.Count==1){
+            var added=(SignalChoice)change.AddedItems[0];
+            selecting=true;
+            try{
+                foreach(var old in lights.SelectedItems.Cast<SignalChoice>().Where(x=>x!=added&&x.ring==added.ring).ToArray())
+                    lights.SelectedItems.Remove(old);
+            }finally{selecting=false;}
+        }
+        var items=lights.SelectedItems.Cast<SignalChoice>().ToArray();
+        lastChoice=String.Join("+",items.Select(x=>x.id));
+        primary.Content=items.Length>1?"确认使用两盏灯":"确认使用这盏灯";
+        primary.IsEnabled=items.Length>0 && items.All(x=>x.state=="ready");
+        ProductMode(items.Any(x=>x.ring));
+        var blocked=items.FirstOrDefault(x=>x.state!="ready");
+        if(blocked!=null)Tell((blocked.ring?"Ring 24":"开放灯 01")+" · "+Explain(blocked.state),Error);
+        else if(items.Length>1)Tell("01 显示汇总状态，Ring 24 每个任务一颗灯。");
+        else if(lights.Items.Cast<SignalChoice>().Any(x=>x.ring) && lights.Items.Cast<SignalChoice>().Any(x=>!x.ring))
+            Tell("可同时勾选开放灯 01 和 Ring 24，每种型号选一盏。");
+        else Tell(items.Length==0?"请勾选接收状态的灯。":items[0].ring?"确认后切回 AI 状态，每个任务一颗灯。":"已选中开放灯 01。");
     }
     async void Discover(bool refresh){
         if(page!="Form"||busy)return;
@@ -266,6 +266,8 @@ partial class Setup {
             Tell(Explain(r.result),Error);return;
         }
         roster=r.selection;
+        if(!refresh && reuse && !r.choose && r.savedId==savedId && (r.singleId??"")==singleId)
+            previous=savedId+(singleId!=""?"+"+singleId:"");
         FillLights(r.lights,previous);
     }
     void Back(){
@@ -278,8 +280,8 @@ partial class Setup {
         Find<Image>("Product").Source=ImageAsset("Light.png");
         RenderOptions.SetBitmapScalingMode(Find<Border>("Brand"),BitmapScalingMode.HighQuality);
         key=Find<PasswordBox>("Key"); primary=Btn("Primary");
-        lights=Find<ComboBox>("Lights");
-        lights.SelectionChanged+=delegate{Selected();};
+        lights=Find<ListBox>("Lights");
+        lights.SelectionChanged+=(s,e)=>Selected(e);
         Btn("Refresh").Click+=delegate{Discover(true);};
         Btn("ChangeKey").Click+=delegate{
             bool change=UseSaved();suppress=true;key.Clear();replacing=change;lastChoice="";suppress=false;
@@ -309,7 +311,7 @@ partial class Setup {
         Btn("SeeEvents").Click+=delegate{Go("Details");};
         Btn("CopyRequest").Click+=delegate{
             try{
-                Clipboard.SetText(@"请读取 %LOCALAPPDATA%\LightSmart\Signal\app\instructions.json，为我连接本机 Codex 和开放灯。先确认使用哪盏灯，多灯时让我按名称和型号选择，确认前不要推送。只追加缺失的联动，不改已有设置，不读取密钥，信任操作由我完成。");
+                Clipboard.SetText(@"请读取 %LOCALAPPDATA%\LightSmart\Signal\app\instructions.json，为我连接本机 Codex 和开放灯。让我勾选一盏灯或各一盏开放灯 01 和 Ring 24，确认前不要推送。只追加缺失的联动，不改已有设置，不读取密钥，信任操作由我完成。");
                 Feedback("已复制",Green);
             } catch { Feedback("请稍后重新复制。",Error); }
         };
@@ -670,25 +672,27 @@ partial class Setup {
         if(!reuse && !Regex.IsMatch(input,@"^ls_key_[A-Za-z0-9_-]{43}$")){
             key.Focus();Tell(Explain("bad_key"),Error);return;
         }
-        SignalChoice item=lights.SelectedItem as SignalChoice;
-        if(item==null || item.state!="ready"){
-            Tell(item==null?"请先选择开放灯。":Explain(item.state),Error);return;
+        var items=lights.SelectedItems.Cast<SignalChoice>().ToArray();
+        if(items.Length==0||items.Any(x=>x.state!="ready")||items.GroupBy(x=>x.ring).Any(g=>g.Count()>1)){
+            Tell("请勾选在线设备，每种型号选一盏。",Error);return;
         }
+        var item=items.OrderByDescending(x=>x.ring).First();
+        string other=items.Length>1?items.Single(x=>!x.ring).id:"";
         string region=Region(),id=item.id,selection=roster;
         if(String.IsNullOrEmpty(selection)){Tell(Explain("choose_device"),Error);return;}
         ++generation;++lookup;checking=false;
         Busy(true,"正在连接…");Tell("");
-        ConfigResult answer=await Task.Run(()=>Call("save",input,region,reuse,id,"",selection,item.ring,item.singleId??""));
+        ConfigResult answer=await Task.Run(()=>Call("save",input,region,reuse,id,"",selection,item.ring,other));
         input=null;Busy(false,"");
-        if(answer.result=="saved" && answer.stored && answer.savedId==id && (answer.singleId??"")== (item.singleId??"")){
+        if(answer.result=="saved" && answer.stored && answer.savedId==id && (answer.singleId??"")== (other)){
             Saved(answer);++titleRequest;
-            if(item.singleId!=null)PairTitle(item.label);
-            else DeviceName(DeviceLabel(item,((SignalChoice[])lights.ItemsSource).Where(v=>v.singleId==null).ToArray()));
+            if(other!="")PairTitle(String.Join(" + ",items.Select(x=>x.label)));
+            else DeviceName(DeviceLabel(item,(SignalChoice[])lights.ItemsSource));
             ResetInput();
             Feedback(isRing?"正在获取本机灯位…":"已连接",Green);
             Go("Guide");Check();return;
         }
-        primary.Content=item.singleId!=null?"确认同时使用两盏灯":"确认使用这盏灯";
+        primary.Content=other!=""?"确认使用两盏灯":"确认使用这盏灯";
         if(answer.result=="choose_device"){lastChoice="";EmptyList("请刷新设备列表");Btn("Refresh").IsEnabled=true;}
         Tell(Explain(answer.result),Error);
     }
@@ -716,7 +720,6 @@ partial class Setup {
         };
         window.Closing+=(s,e)=>{if(busy && (page=="Guide"||page=="Form"))e.Cancel=true;};
         window.PreviewKeyDown+=(s,e)=>{if(!busy && e.Key==System.Windows.Input.Key.Escape){
-            if(lights.IsDropDownOpen)return;
             if(page=="Details"){Go("Guide");Check();}
             else if(page=="Form"&&stored)Back();else window.Close();
         }};

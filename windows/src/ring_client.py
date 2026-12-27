@@ -206,6 +206,17 @@ def disconnect(db, settings, now, transport=post_snapshot):
 
 
 def deliver(db, settings, now, transport=post_snapshot, *, task_display=None):
+    """Serialize the renewal, choice and display paths, without blocking the event queue."""
+    path=db.execute('PRAGMA database_list').fetchone()[2]
+    if not path:
+        return _deliver(db,settings,now,transport,task_display)
+    # 不在任务库持锁等待网络。获得发送锁后再读取任务，防止较旧的帧覆盖问题或回复。
+    with closing(sqlite3.connect(path+'.send',timeout=4.5)) as guard, guard:
+        guard.execute('BEGIN IMMEDIATE')
+        return _deliver(db,settings,now,transport,task_display)
+
+
+def _deliver(db,settings,now,transport,task_display):
     """A user action may send a fresh snapshot. Renewals never repeat the action."""
     if task_display is not None and task_display not in (*STATES, 'resume'):
         raise device.Problem('bad_state')

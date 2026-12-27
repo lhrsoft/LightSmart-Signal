@@ -205,8 +205,8 @@ partial class Setup {
         else if(!valid)Feedback("请检查网络，稍后自动重试。",Error);
         else if(!online)Feedback("灯环离线，仅显示云端记录。");
         else if(s.allocation=="full")Feedback("最多连接 4 台主机，请先断开一台再试。",Error);
-        else if(s.allocation=="stopped")Feedback("联动已停止，点击「连接本机」重试。",Error);
-        else if(!s.joined)Feedback("点「连接本机」自动分配灯位。");
+        else if(s.allocation=="stopped")Feedback(singleId!=""?"灯环联动已停止，点「连接灯环」重试。":"联动已停止，点击「连接本机」重试。",Error);
+        else if(!s.joined)Feedback(singleId!=""?"点「连接灯环」自动分配灯位。":"点「连接本机」自动分配灯位。");
         else if(!s.canDisplay)Feedback("请先在轻智能中更新灯环固件，才能试灯。");
         else if(manual)Feedback("手机灯效正在播放，AI 任务仍在同步。");
         else if(s.mode=="tasks"&&s.slots.All(ch=>ch=='0'))Feedback("当前没有任务，灯环熄灭。可点左侧状态试灯。");
