@@ -311,8 +311,93 @@ def status():
                     last=row[0] if row else 'no_events',time=int(row[1]) if row else 0,
                     result=row[2] if row else None)
 
-def route_hook(cfg,event):
-    # 两种灯各自聚合。灯环使用本地任务队列，单灯只发送一次汇总和手机提醒。
+def pending_choice(cfg, session, call):
+    # 复用两套灯已确认的未答题。按卡片判断，不依赖整灯是否刚好从蓝变橙。
+    if len(cfg) != 4 and DB.is_file():
+        with closing(sqlite3.connect(DB.as_uri()+'?mode=ro', uri=True, timeout=.5)) as db:
+            if db.execute('SELECT 1 FROM questions WHERE session=? AND call_id=? AND answered=0 LIMIT 1',
+                          (session, call)).fetchone():
+                return True
+    if len(cfg) >= 4:
+        import ring_desktop
+        ring = ring_desktop.ring
+        path = ring.DATA / 'tasks.sqlite'
+        if path.is_file():
+            with closing(sqlite3.connect(path.as_uri()+'?mode=ro', uri=True, timeout=.5)) as db:
+                return bool(db.execute('''SELECT 1 FROM questions q JOIN local_ring r ON r.lamp=q.lamp
+                    WHERE r.enabled=1 AND q.lamp=? AND q.session=? AND q.call=? AND q.answered=0 LIMIT 1''',
+                    (ring.target(ring_desktop.settings(cfg)), session.hex(), call.hex())).fetchone())
+    return False
+
+
+def queue_choice(cfg, event):
+    import subprocess
+    meta = {}
+    if (event.get('hook_event_name') != RESUME or not choice_positions(event)
+            or not event.get('session_id') or not event.get('turn_id')
+            or device.load(meta, allow_ring=True) != cfg):
+        return
+    session, call = digest(event['session_id']), digest(event['tool_use_id'])
+    if not pending_choice(cfg, session, call):
+        return
+    card = hashlib.sha256(b'codex-choice-v1/' + session + call).hexdigest()
+    now = time.time()
+    with closing(sqlite3.connect(device.STATE/'notices.sqlite', timeout=.5)) as db, db:
+        db.execute('''CREATE TABLE IF NOT EXISTS notices (
+            card TEXT PRIMARY KEY, session BLOB, call_id BLOB, vault INTEGER, stamp REAL, result TEXT)''')
+        db.execute('DELETE FROM notices WHERE stamp<?', (now-MAX_AGE,))
+        if not db.execute("INSERT OR IGNORE INTO notices VALUES(?,?,?,?,?,'queued')",
+                          (card, session, call, meta['vault'], now)).rowcount:
+            return
+    # 单次短任务。网络延迟不占用灯的发送锁或阻塞 Codex，参数里仅有不可逆的卡片摘要。
+    subprocess.Popen([sys.executable, '-I', '-B', str(Path(__file__).resolve()), '--choice', card],
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     close_fds=True, creationflags=subprocess.CREATE_NO_WINDOW, cwd=str(device.ROOT))
+
+
+def deliver_choice(card):
+    path = device.STATE/'notices.sqlite'
+    if not path.is_file():
+        return
+    with closing(sqlite3.connect(path, timeout=1)) as db:
+        with db:
+            db.execute('BEGIN IMMEDIATE')
+            entry = db.execute("SELECT session,call_id,vault,stamp FROM notices WHERE card=? AND result='queued'",
+                               (card,)).fetchone()
+            if not entry:
+                return
+            db.execute("UPDATE notices SET result='sending' WHERE card=?", (card,))
+        session, call, vault, stamp = entry
+        result = 'cancelled'
+        try:
+            meta = {}
+            cfg = device.load(meta, allow_ring=True)
+            def current():
+                check = {}
+                return (0 <= time.time()-stamp < 15 and device.load(check, allow_ring=True) == cfg
+                        and check['vault'] == vault and pending_choice(cfg, session, call))
+            if meta['vault'] == vault and current():
+                result = device.notify_choice(cfg, card, current)
+        except Exception:
+            result = 'unknown'
+        with db:
+            db.execute('UPDATE notices SET result=? WHERE card=?', (result, card))
+
+
+def route_hook(cfg, event):
+    try:
+        route_lights(cfg, event)
+    finally:
+        if event.get('hook_event_name') == RESUME:
+            try:
+                queue_choice(cfg, event)
+            except Exception:
+                # 不可写入通知状态或无法启动发送时，不影响已经提交的灯光事件。
+                pass
+
+
+def route_lights(cfg,event):
+    # 灯环使用本地任务队列，单灯只发送汇总。
     if len(cfg)>=4:
         try:
             import ring_desktop
@@ -336,5 +421,7 @@ if __name__=='__main__':
         except Exception:
             pass
         print('{}')
+    elif len(sys.argv)==3 and sys.argv[1]=='--choice':
+        deliver_choice(sys.argv[2])
     elif sys.argv[1:]==['--status']:
         print(json.dumps(status()))

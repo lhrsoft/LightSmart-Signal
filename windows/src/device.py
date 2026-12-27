@@ -224,6 +224,21 @@ def identify(region, key, identifier, lights=None):
         raise Problem('wrong_device')
     return (cfg+('LS-SG02',) if matches[0].get('ring') else cfg), matches[0]
 
+def notify_choice(cfg, card, current):
+    # 仅复核已确认的实体灯。与颜色/任务快照分开发送，任何模式都只请求一次。
+    lights = discover(*cfg[:2], check_server=False, timeout=2)
+    if needs_choice(cfg, lights):
+        return 'choose_device'
+    selected = {item[2] for item in targets(cfg)}
+    ready = [lamp['id'] for lamp in lights if lamp['id'] in selected and lamp['state'] == 'ready']
+    if not ready or not current():
+        return 'cancelled'
+    identifier = cfg[2] if cfg[2] in ready else ready[0]
+    reply = api(*cfg[:2], 'devices/'+identifier+'/signal-choice', {'eventID':card}, timeout=5)
+    status = reply.get('channels', {}).get('phonePush')
+    return status if status in ('accepted', 'not_enabled', 'duplicate', 'failed') else 'unknown'
+
+
 def phone_receipt(reply, out):
     channels = reply.get('channels')
     status = channels.get('phonePush') if isinstance(channels, dict) else None

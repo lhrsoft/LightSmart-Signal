@@ -22,7 +22,7 @@ using System.Runtime.InteropServices;
 
 [assembly:AssemblyTitle("轻智能 · Codex 状态灯")]
 [assembly:AssemblyProduct("轻智能")]
-[assembly:AssemblyVersion("1.6.2.0")]
+[assembly:AssemblyVersion("1.6.3.0")]
 
 partial class LiveState {
     public string phase {get;set;}
