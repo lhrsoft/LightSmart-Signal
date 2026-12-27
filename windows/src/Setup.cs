@@ -22,7 +22,7 @@ using System.Runtime.InteropServices;
 
 [assembly:AssemblyTitle("轻智能 · Codex 状态灯")]
 [assembly:AssemblyProduct("轻智能")]
-[assembly:AssemblyVersion("1.6.1.0")]
+[assembly:AssemblyVersion("1.6.2.0")]
 
 partial class LiveState {
     public string phase {get;set;}
@@ -49,6 +49,8 @@ class SignalChoice {
 
 class ConfigResult {
     public int trialSlot {get;set;}
+    public int trialMs {get;set;}
+    public bool reported {get;set;}
     public string singleId {get;set;}
     public string singleResult {get;set;}
     public string selection {get;set;}
@@ -134,6 +136,7 @@ partial class Setup {
     }
     void DeviceName(string name){
         if(String.IsNullOrWhiteSpace(name))return;
+        Text("DeviceTitle").FontSize=singleId!=""?20:25;
         Text("DeviceTitle").Text=name;
         Text("DeviceTitle").ToolTip=name;
     }
@@ -571,6 +574,10 @@ partial class Setup {
             case "pending":case "http_409":return "设备正在应用其他设置，请稍后再试。";
             case "queued":case "receipt_error":case "not_applied":return "尚未收到试灯确认。请检查灯是否联网，再试一次。";
             case "http_401":case "http_403":return "密钥未通过验证，请检查地区和开发者 Key。";
+            case "http_422":case "ring_sync":return "灯环正在同步设置，请稍后再试。";
+            case "trial_ended":return "本次试灯已结束，继续显示当前状态。";
+            case "submitted":return "试灯请求已提交，尚未收到灯环回报。";
+            case "http_500":case "http_502":case "http_503":return "服务暂时不可用，请稍后再试。";
             case "http_429":return "请求较频繁，请稍等一分钟后重试。";
             case "vault_error":return "无法访问 Windows 凭据管理器，请检查当前 Windows 用户。";
             case "service":return "无法读取本机配置，请检查配置器安装。";

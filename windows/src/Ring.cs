@@ -120,11 +120,11 @@ partial class Setup {
         string single=singleId==""||index<0?"":answer.singleResult=="device_applied"?"01 已确认，":answer.singleResult=="queued"?"01 等待确认，":"01 未确认，";
         if(answer.result=="trial" && index>=0 && answer.trialSlot>=1 && answer.trialSlot<=24){
             highlighted=index;trialSlot=answer.trialSlot;
-            Feedback(single+"已发送「"+names[index]+"」至 "+trialSlot+" 号灯，约 8 秒后结束。",PrimaryColor);
+            Feedback(single+trialSlot+" 号灯「"+names[index]+"」"+(answer.reported?"已收到亮灯回报。":"已下发，等待灯环回报。"),PrimaryColor);
         }else if(answer.result=="resumed")Feedback("已切回 AI 状态，空闲时灯环熄灭。",Green);
         else if(answer.result=="occupied")Feedback(single+"灯环已恢复 AI 状态，灯位已满。");
         else Feedback(single+Explain(answer.result),Error);
-        await Task.Delay(highlighted>=0?8000:5500);
+        await Task.Delay(highlighted>=0?Math.Min(8000,Math.Max(1,answer.trialMs)):5500);
         if(ticket!=notice||closed||page!="Guide"||!isRing)return;
         ClearTrial();
         if(latest!=null&&!busy)DisplayRing(latest);
@@ -157,6 +157,18 @@ partial class Setup {
         Watch();
     }
     void DisplayRing(LiveState s){
+        if(s.result=="syncing" && latest!=null && latest.result=="plan"){
+            // 保留上次读到的真实任务，标明暂未更新，停止操作直到握手完成。
+            latest=s;
+            ClearTrial();ringTimer.Stop();
+            Text("SavedText").Text="同步中";
+            Find<Border>("SavedBadge").Background=Ink("#EEF2F6");
+            Text("SavedText").Foreground=Ink(Muted);
+            foreach(var choice in choices)choice.IsEnabled=false;
+            Show("ResumeTasks",false);Show("Membership",false);
+            Feedback("正在同步灯环，暂时显示上次的任务。");
+            return;
+        }
         latest=s;
         bool valid=s.result=="plan"&&s.slots!=null&&s.slots.Length==24;
         bool online=valid&&s.online=="ready";
@@ -169,7 +181,7 @@ partial class Setup {
         Show("Membership",valid && Find<Border>("RingPanel").Visibility==Visibility.Visible);
         Btn("Membership").Content=singleId!=""?(s.joined?"暂停灯环":"连接灯环"):(s.joined?"断开本机":"连接本机");
         int kind=Array.IndexOf(effects,s.mode);
-        string mode=!valid?"暂时无法同步":kind<0?"AI 工作状态":effectTitles[kind];
+        string mode=s.result=="syncing"?"正在同步灯环":!valid?"暂时无法同步":kind<0?"AI 工作状态":effectTitles[kind];
         string detail="";
         if(valid){
             if(s.mode=="tasks")detail=s.slots.Count(x=>x!='0')+" / 24";
@@ -202,6 +214,10 @@ partial class Setup {
             System.Windows.Automation.AutomationProperties.SetName(choices[i],names[i]+"，"+count+" 项，"+modes[i]+"，实灯试亮 8 秒");
         }
         if(ringNotice){ /* 保留本次操作回执，待试灯结束或切换目标后清除。 */ }
+        else if(s.result=="syncing")Feedback("灯环正在同步设置，稍后自动刷新。");
+        else if(s.result=="auth")Feedback(Explain("http_401"),Error);
+        else if(s.result=="server")Feedback(Explain("http_503"),Error);
+        else if(s.result=="limited")Feedback(Explain("http_429"),Error);
         else if(!valid)Feedback("请检查网络，稍后自动重试。",Error);
         else if(!online)Feedback("灯环离线，仅显示云端记录。");
         else if(s.allocation=="full")Feedback("最多连接 4 台主机，请先断开一台再试。",Error);

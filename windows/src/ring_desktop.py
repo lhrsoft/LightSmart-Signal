@@ -96,7 +96,42 @@ def show_tasks(db,cfg,request):
         raise device.Problem('http_429') from None
     if not reply:
         raise device.Problem('not_joined')
-    return reply['trialSlot']
+    if 'trialFrame' not in reply:return reply['trialSlot']
+    return wait_trial(cfg,reply['trialFrame'],reply['part'])
+
+
+def wait_trial(cfg,frame,part):
+    # 只轮询本次试灯的帧号，绝不补发 POST。先等实际下发，再看下一次设备上报。
+    s=settings(cfg)
+    end=time.monotonic()+8
+    sent=None
+    for _ in range(13):
+        if time.monotonic()>=end:break
+        time.sleep(.55)
+        if device.load(allow_ring=True)!=cfg:raise device.Problem('wrong_device')
+        start=time.monotonic()
+        try:
+            plan=device.api(s.region,s.key,ring.ROUTE.format(s.device),timeout=1.6)
+        except device.Problem as exc:
+            if str(exc)=='http_422':continue
+            raise
+        ring.membership(plan)
+        if plan.get('online') is not True:raise device.Problem('offline')
+        if part not in plan['ranges'] or plan.get('display',{}).get('mode')!='tasks':
+            raise device.Problem('trial_ended')
+        item=next((t for t in plan.get('trials',[]) if t.get('frame')==frame),None)
+        if not item:raise device.Problem('trial_ended')
+        slot,ms=item.get('slot'),item.get('remainingMs')
+        if (type(slot)!=int or not part['start']<=slot<part['start']+part['count']
+                or plan['slots'][slot-1]!='0' or type(ms)!=int or not 0<ms<=8000
+                or type(item.get('reported'))!=bool or type(item.get('sent'))!=bool):
+            raise device.Problem('receipt_error')
+        if item['sent']:
+            sent=dict(slot=slot,until=start+ms/1000,reported=item['reported'])
+            if item['reported']:return sent
+            end=min(end,start+1.4)
+    if sent:return sent
+    raise device.Problem('not_applied')
 
 
 def trial(cfg,state):
@@ -197,8 +232,13 @@ def observe(cfg):
                 view,parts=read_plan(cfg)
                 view.update(allocation(cfg,parts))
                 failures=0
-            except Exception:
-                view=dict(result='unavailable',source='ring')
+            except Exception as exc:
+                status=str(exc) if isinstance(exc,device.Problem) else ''
+                reason=('syncing' if status in ('http_409','http_422') else
+                        'auth' if status in ('http_401','http_403') else
+                        'limited' if status=='http_429' else 'server' if status.startswith('http_5') else 'unavailable')
+                view=dict(result=reason,source='ring')
                 failures=min(4,failures+1)
-            next_poll=time.monotonic()+min(30,3*2**failures)
+            delay=1 if view['result']=='syncing' and failures<=3 else min(30,3*2**failures)
+            next_poll=time.monotonic()+delay
         print(json.dumps(view,ensure_ascii=True),flush=True)

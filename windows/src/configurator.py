@@ -23,7 +23,7 @@ RECEIPT = device.STATE / 'setup.json'
 EVENTS = {'userPromptSubmit', 'postToolUse', 'preModelRequest',
           'stop', 'interrupt', 'sessionEnd'}
 PROBLEMS = {'missing', 'vault_error', 'bad_key', 'bad_state', 'wrong_device', 'unsupported',
-            'offline', 'pending', 'not_applied', 'receipt_error', 'region_mismatch', 'choose_device', 'full', 'not_joined'}
+            'offline', 'pending', 'not_applied', 'receipt_error', 'region_mismatch', 'choose_device', 'full', 'not_joined', 'trial_ended', 'ring_sync'}
 
 
 def desktop_exe():
@@ -301,6 +301,19 @@ def configure(action, values, old, out):
     return 'device_applied'
 
 
+def trial_single(cfg, state, out):
+    # 两台独立发送、独立回执，试灯不重复发手机通知。
+    try:
+        receipt={}
+        out['singleResult']=device.send(device.single_config(cfg),state,wait=True,receipt=receipt,confirmation_seconds=3)
+        if out['singleResult']=='device_applied':
+            record_trial(device.STATE / 'activity.sqlite',state,receipt['stamp'],receipt['action'])
+    except device.Problem as e:
+        out['singleResult']=str(e) if str(e) in PROBLEMS else 'network'
+    except Exception:
+        out['singleResult']='network'
+
+
 def run(action, values):
     out = dict(stored=False, region='', tested=False, result='idle', trusted=-1, enabled=-1,
                maskedKey='', savedId='', phone='not_requested')
@@ -323,19 +336,21 @@ def run(action, values):
                 state=values.get('state')
                 if action=='trial' and (not isinstance(state,str) or state not in device.STATES):
                     raise device.Problem('bad_state')
+                worker=None
                 if action=='trial' and len(old)==5:
-                    # 试灯不重复发送手机通知。单灯反馈与灯环空闲灯位回执分开显示。
-                    try:
-                        receipt={}
-                        out['singleResult']=device.send(device.single_config(old),state,wait=True,receipt=receipt)
-                        if out['singleResult']=='device_applied':
-                            record_trial(device.STATE / 'activity.sqlite',state,receipt['stamp'],receipt['action'])
-                    except device.Problem as e:
-                        out['singleResult']=str(e) if str(e) in PROBLEMS else 'network'
-                    except Exception:
-                        out['singleResult']='network'
-                out['trialSlot']=ring_desktop.trial(old,'resume' if action=='resume_tasks' else state)
-                out['result']='resumed' if action=='resume_tasks' else 'trial' if out['trialSlot'] else 'occupied'
+                    worker=threading.Thread(target=trial_single,args=(old,state,out))
+                    worker.start()
+                try:
+                    result=ring_desktop.trial(old,'resume' if action=='resume_tasks' else state)
+                finally:
+                    if worker:worker.join()
+                if isinstance(result,dict):
+                    left=int((result['until']-time.monotonic())*1000)
+                    out.update(trialSlot=result['slot'],trialMs=max(0,left),reported=result['reported'],
+                               result='trial' if left>0 else 'trial_ended')
+                else:
+                    out['trialSlot']=result
+                    out['result']='resumed' if action=='resume_tasks' else 'submitted' if result else 'occupied'
             else:
                 if action == 'join':
                     device.authorize(old)

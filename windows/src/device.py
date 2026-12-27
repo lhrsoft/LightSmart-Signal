@@ -149,7 +149,7 @@ def discover(region, key, *, check_server=True, timeout=7):
         if ring or 'ringVersion' in caps or 'taskSlots' in caps:
             supported=(physical and ring and type(caps.get('ringVersion')) is int and caps['ringVersion']==1
                        and type(caps.get('taskSlots')) is int and caps['taskSlots']==24)
-            state=('offline' if caps.get('online') is not True else 'unsupported' if not supported
+            state=('offline' if caps.get('online') is not True else 'pending' if physical and ring and 'ringVersion' not in caps and 'taskSlots' not in caps else 'unsupported' if not supported
                    else 'pending' if caps.get('busy') is not False else 'ready')
             lights.append(dict(id=identifier,name=light_name(identifier,item.get('name')),state=state,
                                phone=False,ring=True))
@@ -231,7 +231,7 @@ def phone_receipt(reply, out):
         if out['phone'] in ('unknown', 'queued') or status == 'accepted':
             out['phone'] = status
 
-def send(cfg, state, wait=False, *, trial=None, notify=False, receipt=None):
+def send(cfg, state, wait=False, *, trial=None, notify=False, receipt=None, confirmation_seconds=14):
     if len(cfg)!=3:
         raise Problem('wrong_device')
     region, key, device = valid(*cfg)
@@ -264,7 +264,7 @@ def send(cfg, state, wait=False, *, trial=None, notify=False, receipt=None):
         receipt['action'] = action
     if trial is not None and notify:
         phone_receipt(reply, trial)
-    deadline = time.monotonic()+14
+    deadline = time.monotonic()+confirmation_seconds
     while wait and reply['status']=='queued' and time.monotonic()<deadline:
         time.sleep(0.9)
         reply = api(region,key,'actions/'+action,timeout=4)

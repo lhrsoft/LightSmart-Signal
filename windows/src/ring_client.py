@@ -55,6 +55,7 @@ def post_snapshot(settings, path, packet):
                 raise SourceLimit()
             raise RateLimit()
         if response.status != 200:
+            if 'taskDisplay' in packet:raise device.Problem("http_"+str(response.status))
             raise RuntimeError("Unexpected ring response")
         return json.loads(response.read(8192))
     finally:
@@ -274,7 +275,14 @@ def _deliver(db,settings,now,transport,task_display):
         db.execute("""UPDATE local_ring SET sent=?,updated=?,ack=?
             WHERE lamp=? AND source=? AND start=? AND count=? AND seq=?""",
             (fingerprint, now, json.dumps(info), lamp, source, start, count, seq))
-    return {"trialSlot":slot} if task_display is not None else True
+    if task_display is None:return True
+    result={"trialSlot":slot}
+    if slot and 'trialFrame' in answer:
+        frame=answer['trialFrame']
+        if type(frame)!=int or frame<=0 or frame!=answer.get("seq"):
+            raise device.Problem('receipt_error')
+        result.update(trialFrame=frame,part=part)
+    return result
 
 
 def worker(directory=DATA):
