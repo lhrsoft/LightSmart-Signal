@@ -224,13 +224,15 @@ def describe(cfg, out, verified):
     out.update(stored=True, region=region, tested=verified, savedId=identifier,
                maskedKey=key[:10] + '********' + key[-4:])
     stamp = written()
-    out.update(previewRevision=str(stamp), questionPreview=device.question_preview(stamp))
+    detail = device.question_preview(stamp)
+    out.update(previewRevision=str(stamp), questionPreview=detail, shareTasks=len(cfg)>=4 and detail)
 
 
 def preview_mode(cfg, values, out):
     # 只改本机提醒偏好。这里不试灯、不发送通知，也不重写 Windows 凭据。
     mode = values.get('state')
-    if mode not in ('generic','question'):
+    if mode not in ('generic','question') or (cfg and len(cfg)>=4 and
+            values.get('shareTasks',mode=='question') is not (mode=='question')):
         raise device.Problem('bad_state')
     if (not cfg or values.get('deviceId') != cfg[2] or values.get('region') != cfg[0]
             or values.get('singleId','') != (cfg[4] if len(cfg)==5 else '')
@@ -248,7 +250,13 @@ def preview_mode(cfg, values, out):
             raise device.Problem('vault_error')
     finally:
         temp.unlink(missing_ok=True)
-    out.update(result='ok',questionPreview=mode=='question')
+    if len(cfg)>=4 and mode=='generic':
+        import ring_client as ring
+        if (ring.DATA/'tasks.sqlite').is_file():
+            with closing(ring.database()) as db, db:
+                db.execute('DELETE FROM task_cards')
+                db.execute('UPDATE local_ring SET sent=NULL WHERE enabled=1')
+    out.update(result='ok',questionPreview=mode=='question',shareTasks=len(cfg)>=4 and mode=='question')
 
 
 def persist(cfg, old):

@@ -43,6 +43,144 @@
    <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="#1064CE"/>
    <Setter Property="FontSize" Value="13"/><Setter Property="Height" Value="30"/><Setter Property="Padding" Value="5,0"/>
   </Style>
+  <Style x:Key="WidgetAction" TargetType="Button">
+   <Setter Property="Background" Value="Transparent"/>
+   <Setter Property="Foreground" Value="#162945"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template">
+    <Setter.Value><ControlTemplate TargetType="Button">
+     <Border x:Name="Tile" CornerRadius="13" BorderBrush="Transparent" BorderThickness="1"
+             Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}">
+      <ContentPresenter VerticalAlignment="Center"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="BorderBrush" Value="#BFD9F6"/></Trigger>
+      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Tile" Property="BorderBrush" Value="#4387DF"/></Trigger>
+      <Trigger Property="IsPressed" Value="True"><Setter TargetName="Tile" Property="Opacity" Value=".68"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value>
+   </Setter>
+  </Style>
+  <DataTemplate x:Key="WidgetRow">
+   <Button Style="{StaticResource WidgetAction}" Padding="10,8" MinHeight="44" Margin="0,1">
+    <DockPanel>
+     <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,9,0" Width="24">
+      <Border x:Name="Halo" Width="18" Height="18" CornerRadius="9">
+       <Ellipse x:Name="Dot" Width="10" Height="10"/>
+      </Border>
+      <TextBlock x:Name="Number" HorizontalAlignment="Center" FontSize="11" Foreground="#58708C" Margin="0,2,0,0"/>
+     </StackPanel>
+     <StackPanel VerticalAlignment="Center">
+      <DockPanel>
+       <TextBlock x:Name="State" DockPanel.Dock="Right" FontWeight="Medium" FontSize="12" Margin="8,0,0,0"/>
+       <DockPanel HorizontalAlignment="Left">
+        <TextBlock x:Name="Host" DockPanel.Dock="Right" FontSize="12" Foreground="#5D7089" Margin="7,0,0,0"/>
+        <TextBlock x:Name="Title" FontWeight="SemiBold" FontSize="14.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+       </DockPanel>
+      </DockPanel>
+      <DockPanel x:Name="Subline" Margin="0,3,0,0">
+       <TextBlock x:Name="Progress" DockPanel.Dock="Right" FontSize="12" Foreground="#58708C" Margin="7,0,0,0"/>
+       <TextBlock x:Name="Description" FontSize="13" Foreground="#58708C" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+      </DockPanel>
+     </StackPanel>
+    </DockPanel>
+   </Button>
+  </DataTemplate>
+  <DataTemplate x:Key="OverviewCard">
+   <Grid Width="660" Height="400" UseLayoutRounding="True" TextElement.FontFamily="Segoe UI, Microsoft YaHei UI"
+         TextElement.FontSize="14" TextElement.Foreground="#162945" TextOptions.TextRenderingMode="Grayscale">
+    <Border CornerRadius="24" Margin="12" BorderBrush="#DDE8F7" BorderThickness="1">
+     <Border.Background>
+      <LinearGradientBrush StartPoint="0,0" EndPoint="0.83,0.5">
+       <GradientStop Color="#F4F9FF"/><GradientStop Color="#FFFFFF" Offset="1"/>
+      </LinearGradientBrush>
+     </Border.Background>
+     <Border.Effect><DropShadowEffect BlurRadius="19" Opacity=".18" Color="#223D63" ShadowDepth="3" Direction="270"/></Border.Effect>
+    </Border>
+    <Border CornerRadius="23" Margin="13">
+     <Border.Background>
+      <RadialGradientBrush Center=".165,.34" GradientOrigin=".165,.34" RadiusX=".55" RadiusY=".85">
+       <GradientStop Color="#D9ECFF"/><GradientStop Color="#00E7F2FF" Offset="1"/>
+      </RadialGradientBrush>
+     </Border.Background>
+    </Border>
+    <Grid Margin="30,26,30,28">
+     <Grid.RowDefinitions><RowDefinition Height="32"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+     <DockPanel x:Name="WidgetHeader" Background="Transparent">
+      <Button x:Name="Settings" Style="{StaticResource WidgetAction}" DockPanel.Dock="Left" ToolTip="打开配置器" AutomationProperties.Name="打开配置器" Padding="3,0,6,0">
+       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <Border x:Name="Logo" Width="27" Height="27" CornerRadius="7" RenderOptions.BitmapScalingMode="HighQuality"/>
+        <TextBlock FontSize="16" FontWeight="SemiBold" Text="轻智能" VerticalAlignment="Center" Margin="9,0,0,0"/>
+        <TextBlock FontSize="13" FontWeight="Medium" Text="Ring 24" Foreground="#58708C" VerticalAlignment="Center" Margin="9,0,0,0"/>
+       </StackPanel>
+      </Button>
+      <Button x:Name="Dismiss" Style="{StaticResource WidgetAction}" Width="30" DockPanel.Dock="Right" ToolTip="关闭小组件，联动继续" AutomationProperties.Name="关闭小组件">
+       <Path HorizontalAlignment="Center" Data="M1,1 L12,12 M12,1 L1,12" Stroke="#58708C" StrokeThickness="1.45" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      </Button>
+      <Button x:Name="Pin" Width="30" Style="{StaticResource WidgetAction}" DockPanel.Dock="Right" ToolTip="置顶" AutomationProperties.Name="置顶">
+       <Path x:Name="PinMark" HorizontalAlignment="Center" Data="M4,2 H14 M6,2 V8 L3,11 V12 H15 V11 L12,8 V2 M9,12 V17"
+             Stroke="#58708C" StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round">
+        <Path.LayoutTransform><RotateTransform Angle="37"/></Path.LayoutTransform>
+       </Path>
+      </Button>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,10,0" VerticalAlignment="Center">
+       <Path Data="M3 13V5Q3 4 4 4H16Q17 4 17 5V7 M7 16H3Q2 16 2 15V13H7 M11 10H21Q22 10 22 11V18Q22 19 21 19H11Q10 19 10 18V11Q10 10 11 10 M16 19V21 M13 21H19"
+             VerticalAlignment="Center" Stroke="#58708C" StrokeThickness="1.25" Width="15" Height="14" Stretch="Uniform" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+       <TextBlock x:Name="HostCount" Foreground="#58708C" VerticalAlignment="Center" FontWeight="Medium" FontSize="12" Margin="7,0,0,0"/>
+      </StackPanel>
+     </DockPanel>
+     <Grid Grid.Row="1" Margin="0,11,0,0">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="258"/><ColumnDefinition Width="14"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <StackPanel x:Name="WidgetBoard" Background="Transparent" VerticalAlignment="Center" Margin="0,0,0,6">
+       <Viewbox Width="278" Height="185" Margin="-10,0">
+        <Canvas Width="960" Height="640">
+         <Image x:Name="WidgetProduct" Width="960" Height="640" RenderOptions.BitmapScalingMode="HighQuality">
+          <Image.Effect><DropShadowEffect BlurRadius="54" ShadowDepth="28" Direction="278" Color="#355688" Opacity=".25"/></Image.Effect>
+         </Image>
+         <Canvas Width="960" Height="640" x:Name="WidgetPixels" IsHitTestVisible="False"/>
+        </Canvas>
+       </Viewbox>
+       <TextBlock x:Name="ActiveSummary" FontWeight="SemiBold" FontSize="16" Margin="0,12,0,8" HorizontalAlignment="Center"/>
+       <WrapPanel x:Name="WidgetLegend" HorizontalAlignment="Center"/>
+       <TextBlock x:Name="WidgetStatus" Margin="0,6,0,0" FontSize="12" Foreground="#58708C" TextAlignment="Center"/>
+      </StackPanel>
+      <Grid Grid.Column="2">
+       <TextBlock x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="#58708C"/>
+       <ScrollViewer x:Name="TaskList" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel x:Name="Rows"/>
+       </ScrollViewer>
+       <ScrollViewer x:Name="TaskDetail" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
+        <StackPanel Margin="5,0,5,6">
+         <Button x:Name="AllTasks" Style="{StaticResource WidgetAction}" Height="32" HorizontalAlignment="Left" Padding="4,0,10,0">
+          <StackPanel Orientation="Horizontal">
+           <Path Data="M7 0L1 6L7 12" VerticalAlignment="Center" Stroke="#1367D7" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+           <TextBlock Text="全部任务" VerticalAlignment="Center" FontSize="13" Foreground="#1367D7" Margin="7,0,0,0"/>
+          </StackPanel>
+         </Button>
+         <DockPanel Margin="4,13,0,6">
+          <Ellipse x:Name="DetailDot" Width="10" Height="10" Margin="0,0,12,0"/>
+          <TextBlock x:Name="DetailTitle" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
+         </DockPanel>
+         <TextBlock x:Name="DetailMeta" Margin="4,0" FontSize="13" Foreground="#58708C" TextWrapping="Wrap"/>
+         <Border x:Name="DetailCard" Padding="15" CornerRadius="15" Margin="0,14,0,0">
+          <StackPanel>
+           <TextBlock x:Name="DetailState" FontSize="13" FontWeight="SemiBold"/>
+           <TextBlock x:Name="DetailQuestion" Margin="0,7,0,0" FontSize="15" Foreground="#713709" TextWrapping="Wrap"/>
+           <TextBlock x:Name="DetailStep" Margin="0,7,0,0" FontSize="14" TextWrapping="Wrap"/>
+           <Border x:Name="Track" Background="#DBE5F3" CornerRadius="3" Height="5" Margin="0,12,0,0">
+            <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+             <Border x:Name="CompletedTrack" Background="#298BFF" CornerRadius="3"/>
+            </Grid>
+           </Border>
+          </StackPanel>
+         </Border>
+        </StackPanel>
+       </ScrollViewer>
+      </Grid>
+     </Grid>
+    </Grid>
+   </Grid>
+  </DataTemplate>
   <Style TargetType="RadioButton">
    <Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="14"/>
    <Setter Property="Foreground" Value="#415677"/><Setter Property="Background" Value="Transparent"/>
@@ -237,10 +375,14 @@
       </StackPanel>
       <Button Style="{StaticResource Link}" x:Name="Edit" Content="更换设备" HorizontalAlignment="Right" Margin="0,0,-4,0"/>
      </Grid>
-     <StackPanel Orientation="Horizontal" Margin="0,9,0,0">
-      <TextBlock Text="开发者 Key" Style="{StaticResource Sub}"/>
-      <TextBlock x:Name="GuideKey" FontFamily="Consolas" Margin="12,1,0,0" FontSize="14" Foreground="#465C7A"/>
-     </StackPanel>
+     <Grid Margin="0,9,0,0">
+      <StackPanel Orientation="Horizontal">
+       <TextBlock Text="开发者 Key" Style="{StaticResource Sub}"/>
+       <TextBlock x:Name="GuideKey" FontFamily="Consolas" Margin="12,1,0,0" FontSize="14" Foreground="#465C7A"/>
+      </StackPanel>
+      <Button x:Name="OpenOverview" HorizontalAlignment="Right" Style="{StaticResource Link}" Margin="0,-5,-4,-5"
+              Content="桌面小组件" Visibility="Collapsed" ToolTip="打开任务概览，关闭配置器后仍可查看"/>
+     </Grid>
     </StackPanel>
     <Border x:Name="LivePanel" Grid.Row="1" CornerRadius="16" Padding="14,10" Background="#F2F6FD" Margin="0,19,0,4" Visibility="Collapsed">
      <StackPanel VerticalAlignment="Center" HorizontalAlignment="Stretch">
@@ -315,20 +457,20 @@
     </Grid>
    </Grid>
    <StackPanel x:Name="Notifications" Visibility="Collapsed">
-    <TextBlock Style="{StaticResource Title}" Text="iPhone 通知内容"/>
-    <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,15" Text="本机 Codex 等你选择时，通知将显示以下内容。"/>
+    <TextBlock x:Name="NoticeTitle" Style="{StaticResource Title}" Text="iPhone 通知内容"/>
+    <TextBlock x:Name="NoticeIntro" Style="{StaticResource Sub}" Margin="0,6,0,15" Text="本机 Codex 等你选择时，通知将显示以下内容。"/>
     <RadioButton x:Name="QuestionNotice" GroupName="NotificationContent" Style="{StaticResource NotificationOption}"
                  AutomationProperties.Name="具体问题" AutomationProperties.HelpText="问题会经轻智能和 Apple 发送到同一账号已订阅的 iPhone，可能显示在锁屏上。">
      <StackPanel>
-      <TextBlock Text="具体问题" Style="{StaticResource Label}"/>
-      <TextBlock Text="例如「要把新版本安装到测试手机吗？」" Style="{StaticResource Sub}" Margin="0,4,0,0"/>
+      <TextBlock x:Name="QuestionTitle" Text="具体问题" Style="{StaticResource Label}"/>
+      <TextBlock x:Name="QuestionHint" Text="例如「要把新版本安装到测试手机吗？」" Style="{StaticResource Sub}" Margin="0,4,0,0"/>
      </StackPanel>
     </RadioButton>
     <RadioButton x:Name="GenericNotice" GroupName="NotificationContent" Style="{StaticResource NotificationOption}" Margin="0,10,0,0"
                  AutomationProperties.Name="通用提醒" AutomationProperties.HelpText="Codex 正在等待你的选择，请回到电脑查看。">
      <StackPanel>
       <TextBlock Text="通用提醒" Style="{StaticResource Label}"/>
-      <TextBlock Text="Codex 正在等待你的选择，请回到电脑查看。" Style="{StaticResource Sub}" Margin="0,4,0,0"/>
+      <TextBlock x:Name="GenericHint" Text="Codex 正在等待你的选择，请回到电脑查看。" Style="{StaticResource Sub}" Margin="0,4,0,0"/>
      </StackPanel>
     </RadioButton>
     <TextBlock x:Name="NoticePrivacy" Style="{StaticResource Sub}" Margin="0,14,0,0" LineHeight="20"

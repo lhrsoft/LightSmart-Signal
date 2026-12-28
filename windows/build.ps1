@@ -58,7 +58,7 @@ try {
         "/r:$framework\WPF\PresentationFramework.dll","/r:$framework\WPF\PresentationCore.dll",
         "/r:$framework\WPF\WindowsBase.dll","/r:$framework\System.Xaml.dll","/r:$framework\System.Web.Extensions.dll",
         'src\Setup.cs','src\Ring.cs')
-    foreach ($name in @('__main__.py','device.py','configurator.py','live.py','resume.py','ring_desktop.py','ring_client.py','events.py','client.py','instructions.json')) {
+    foreach ($name in @('__main__.py','device.py','configurator.py','live.py','resume.py','ring_desktop.py','ring_client.py','task_details.py','events.py','client.py','instructions.json')) {
         Copy-Item -LiteralPath "src\$name" -Destination $app
     }
     $entries = foreach ($file in Get-ChildItem -LiteralPath $app -Recurse -File | Sort-Object FullName) {

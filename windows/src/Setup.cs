@@ -22,7 +22,7 @@ using System.Runtime.InteropServices;
 
 [assembly:AssemblyTitle("轻智能 · Codex 状态灯")]
 [assembly:AssemblyProduct("轻智能")]
-[assembly:AssemblyVersion("1.6.7.0")]
+[assembly:AssemblyVersion("1.7.0.0")]
 
 partial class LiveState {
     public string phase {get;set;}
@@ -49,6 +49,7 @@ class SignalChoice {
 
 class ConfigResult {
     public bool questionPreview {get;set;}
+    public bool shareTasks {get;set;}
     public string previewRevision {get;set;}
     public int trialSlot {get;set;}
     public int trialMs {get;set;}
@@ -78,7 +79,7 @@ partial class Setup {
     Window window;
     PasswordBox key;
     Button primary;
-    bool busy, stored, checking, questionPreview;
+    bool busy, stored, checking, questionPreview, shareTasks;
     string previewRevision="";
     string roster="";
     int generation, subscription;
@@ -116,8 +117,11 @@ partial class Setup {
     string Region(){return R("US").IsChecked==true?"us":"cn";}
     bool UseSaved(){return stored && Region()==lastRegion && !replacing && key.Password.Length==0 && mask.Length>0;}
     void Saved(ConfigResult r){
-        bool changed=singleId!=(r.singleId??"") || savedId!=r.savedId || lastRegion!=r.region || mask!=r.maskedKey || isRing!=r.ring;
+        bool changed=singleId!=(r.singleId??"") || savedId!=r.savedId || lastRegion!=r.region || mask!=r.maskedKey || isRing!=r.ring ||
+            previewRevision!=(r.previewRevision??"") || stored!=r.stored;
         if(changed){
+            ++subscription;
+            CloseOverview();
             latest=null;
             Light(-1);
             singleId=r.singleId??"";
@@ -127,7 +131,8 @@ partial class Setup {
         }
         stored=r.stored;
         previewRevision=r.previewRevision??"";
-        UpdateNotice(r.questionPreview);
+        UpdateNotice(r.questionPreview,r.shareTasks);
+        Show("OpenOverview",stored&&isRing);
         lastRegion=r.region=="us"?"us":"cn";savedId=r.savedId??"";
         mask=Regex.IsMatch(r.maskedKey??"", @"\Als_key_[\w-]{3}\*{8}[\w-]{4}\z")?r.maskedKey:"";
         Text("GuideKey").Text=mask;
@@ -318,6 +323,7 @@ partial class Setup {
         Btn("Back").Click+=delegate{Back();};
         Btn("SeeEvents").Click+=delegate{Go("Details");};
         Btn("SeeNotifications").Click+=delegate{Go("Notifications");};
+        Btn("OpenOverview").Click+=delegate{OpenOverview();};
         R("GenericNotice").Checked+=delegate{NoticeChanged();};
         R("QuestionNotice").Checked+=delegate{NoticeChanged();};
         Btn("CopyRequest").Click+=delegate{
@@ -425,15 +431,18 @@ partial class Setup {
         Text("SavedText").Text=offline?"离线":online?"在线":"已配置";
         Text("SavedText").Foreground=Ink(offline?Muted:Green);
     }
-    // 单个只读进程随主页打开，关闭标准输入即退出。刷新不运行钩子，也不发送试灯。
+    // 主界面和小组件共用一次只读订阅。最后一个观察窗口退出时关闭管道。
+    bool Watching(int ticket){
+        return !closed && ticket==subscription && stored && (page=="Guide" || overview!=null);
+    }
     async void Watch(){
         int ticket=++subscription;
-        if(preview || closed || !stored || page!="Guide")return;
+        if(preview || !Watching(ticket))return;
         string id=savedId,region=lastRegion;
         var json=new JavaScriptSerializer();
-        string expected=json.Serialize(new{deviceId=id,region=region,ring=isRing,singleId=singleId});
+        string expected=json.Serialize(new{deviceId=id,region=region,ring=isRing,singleId=singleId,previewRevision=previewRevision});
         int failures=0;
-        while(!closed && ticket==subscription && page=="Guide"){
+        while(Watching(ticket)){
             try{
                 var info=Worker("live.py","");
                 using(var proc=Process.Start(info)){
@@ -441,19 +450,22 @@ partial class Setup {
                     using(var pipe=proc.StandardInput){
                         await pipe.WriteLineAsync(expected);
                         string previous=null;
-                        while(!closed && ticket==subscription && page=="Guide"){
+                        while(Watching(ticket)){
                             await pipe.WriteLineAsync("poll");
                             var line=await proc.StandardOutput.ReadLineAsync();
-                            if(closed || ticket!=subscription || page!="Guide")return;
+                            if(!Watching(ticket))return;
                             if(String.IsNullOrEmpty(line))break;
                             failures=0;
                             if(busy){previous=null;}
                             else if(previous!=line){
                                 var view=json.Deserialize<LiveState>(line);
                                 if(view!=null && (view.online=="changed" || view.result=="changed")){
-                                    ++subscription;Start();return;
+                                    ++subscription;latest=null;CloseOverview();
+                                    if(!closed)Start();
+                                    return;
                                 }
-                                Display(view);
+                                if(page=="Guide")Display(view);
+                                else if(isRing){latest=view;FilterDetails(view);RefreshOverview(view);}
                                 previous=line;
                             }
                             await Task.Delay(isRing?1000:350);
@@ -461,14 +473,18 @@ partial class Setup {
                     }
                 }
             }catch{}
-            if(closed || ticket!=subscription || page!="Guide")return;
-            if(!busy)Display(new LiveState{result="unavailable"});
+            if(!Watching(ticket))return;
+            if(!busy){
+                latest=new LiveState{result="unavailable"};
+                if(page=="Guide")Display(latest);
+                else RefreshOverview(latest);
+            }
             failures=Math.Min(failures+1,5);
             await Task.Delay(failures==5?30000:failures*1500);
         }
     }
     void Go(string next){
-        ++subscription;
+        if(overview==null)++subscription;
         page=next;
         ++lookup;
         foreach(var p in new[]{"Form","Guide","Details","Notifications","Error"})Show(p,p==next);
@@ -494,7 +510,7 @@ partial class Setup {
                 Text("SavedText").Text="已配置";
                 Light(-1);
             }
-            Watch();
+            if(overview==null)Watch();
         }
         Tell("");
         switch(next){
@@ -506,48 +522,63 @@ partial class Setup {
                 EventDetails();
                 break;
             case "Notifications":
+                Text("NoticeTitle").Text=isRing?"通知与同步":"iPhone 通知内容";
+                Text("NoticeIntro").Text=isRing?"选择桌面小组件和 iPhone 通知显示的内容。":"本机 Codex 等你选择时，通知将显示以下内容。";
+                Text("QuestionTitle").Text=isRing?"任务详情":"具体问题";
+                Text("QuestionHint").Text=isRing?"同步任务名、进度和待答问题，手机显示具体问题。":"例如「要把新版本安装到测试手机吗？」";
+                Text("GenericHint").Text=isRing?"只显示灯位和状态，不同步任务文字。":"Codex 正在等待你的选择，请回到电脑查看。";
+                Text("NoticePrivacy").Text=isRing?"同一账号的主机可查看同步的详情。问题经轻智能和 Apple 推送，可能显示在 iPhone 锁屏上。":"具体问题会经轻智能和 Apple 发送到同一账号已订阅的 iPhone，可能显示在锁屏上。";
+                System.Windows.Automation.AutomationProperties.SetName(R("QuestionNotice"),Text("QuestionTitle").Text);
+                System.Windows.Automation.AutomationProperties.SetHelpText(R("QuestionNotice"),Text("NoticePrivacy").Text);
+                System.Windows.Automation.AutomationProperties.SetHelpText(R("GenericNotice"),Text("GenericHint").Text);
                 R(questionPreview?"QuestionNotice":"GenericNotice").IsChecked=true;
                 NoticeChanged();
                 break;
             case "Error":primary.Content="重试";break;
         }
     }
-    void UpdateNotice(bool showQuestion){
-        questionPreview=showQuestion;
-        Btn("SeeNotifications").Content="通知内容 · "+(questionPreview?"具体问题":"通用提醒")+" ›";
+    void UpdateNotice(bool showQuestion,bool share){
+        shareTasks=isRing&&share&&showQuestion;
+        questionPreview=isRing?shareTasks:showQuestion;
+        Btn("SeeNotifications").Content=(isRing?"通知与同步":"通知内容")+" · "+(questionPreview?(isRing?"任务详情":"具体问题"):"通用提醒")+" ›";
+        if(isRing && latest!=null){FilterDetails(latest);RefreshOverview(latest);}
     }
+    bool ShareRequested(){return isRing && R("QuestionNotice").IsChecked==true;}
     void NoticeChanged(){
         if(page!="Notifications"||busy)return;
         bool available=stored && !String.IsNullOrEmpty(previewRevision);
         Find<StackPanel>("Notifications").IsEnabled=available;
-        primary.IsEnabled=available && (R("QuestionNotice").IsChecked==true)!=questionPreview;
+        bool showQuestion=R("QuestionNotice").IsChecked==true;
+        primary.IsEnabled=available && (showQuestion!=questionPreview || ShareRequested()!=shareTasks);
         primary.Content="保存";
         Tell(available?"":"请返回并重新读取连接设置。",Error);
     }
     async void SaveNotice(){
         if(busy||page!="Notifications"||!primary.IsEnabled||!stored||previewRevision=="")return;
         bool requested=R("QuestionNotice").IsChecked==true;
-        if(requested==questionPreview)return;
+        bool share=ShareRequested();
+        if(requested==questionPreview && share==shareTasks)return;
         string region=lastRegion,id=savedId,other=singleId,revision=previewRevision;
         Busy(true,"正在保存…");Tell("");
         ConfigResult response=await Task.Run(()=>Call("preview_mode","",region,true,id,
-            requested?"question":"generic","",false,other,revision));
+            requested?"question":"generic","",false,other,revision,share));
         if(closed||page!="Notifications")return;
         Busy(false,"");
         NoticeResult(response,requested,revision);
     }
     void NoticeResult(ConfigResult response,bool requested,string revision){
         NoticeChanged();
-        if(response.result=="ok" && response.questionPreview==requested &&
+        if(response.result=="ok" && response.questionPreview==requested && response.shareTasks==ShareRequested() &&
            response.previewRevision==revision && revision==previewRevision){
-            UpdateNotice(requested);
+            UpdateNotice(requested,response.shareTasks);
             primary.IsEnabled=false;
             primary.Content="已保存";
-            Tell(requested?"已选择显示具体问题。":"已选择通用提醒。",Green);
+            Tell(requested?(isRing?"已选择显示任务详情。":"已选择显示具体问题。"):"已选择通用提醒。",Green);
         }else if(response.result=="wrong_device"||response.result=="missing"||
                  revision!=previewRevision||response.result=="ok"){
             primary.IsEnabled=false;
             Find<StackPanel>("Notifications").IsEnabled=false;
+            latest=null;CloseOverview();
             Tell("连接设置已更改，请返回后重新选择。",Error);
         }else{
             Tell("通知内容未保存，请重试。",Error);
@@ -647,7 +678,7 @@ partial class Setup {
             RedirectStandardInput=true, RedirectStandardOutput=true, RedirectStandardError=true
         };
     }
-    ConfigResult Call(string op,string val,string region,bool useSaved=false,string deviceId="",string state="",string selection="",bool ring=false,string selectedSingle="",string revision=""){
+    ConfigResult Call(string op,string val,string region,bool useSaved=false,string deviceId="",string state="",string selection="",bool ring=false,string selectedSingle="",string revision="",bool share=false){
         if(preview) return new ConfigResult{result="service",trusted=-1,enabled=-1};
         var json=new JavaScriptSerializer();
         try{
@@ -656,7 +687,7 @@ partial class Setup {
                 Task<string> output=proc.StandardOutput.ReadToEndAsync();
                 proc.StandardError.ReadToEndAsync();
                 if(op=="preview_mode")
-                    proc.StandardInput.WriteLine(json.Serialize(new {region,deviceId,singleId=selectedSingle,state,previewRevision=revision}));
+                    proc.StandardInput.WriteLine(json.Serialize(new {region,deviceId,singleId=selectedSingle,state,previewRevision=revision,shareTasks=share}));
                 else
                     proc.StandardInput.WriteLine(json.Serialize(new {region=region,key=val,useSaved=useSaved,deviceId=deviceId,selection=selection,ring=ring,singleId=op=="save"?selectedSingle:singleId,notify=op=="test",state=state}));
                 proc.StandardInput.Close();
@@ -696,9 +727,9 @@ partial class Setup {
         if(result.result=="vault_error"){Go("Error");Tell(Explain(result.result),Error);return;}
         if(result.result!="service"&&!result.stored){Saved(result);ResetInput();Go("Form");Tell(Explain("missing"),Error);return;}
         if(result.stored){
-            bool changed=savedId!=result.savedId||lastRegion!=result.region||mask!=result.maskedKey;
+            int before=subscription;
             Saved(result);
-            if(changed)Watch();
+            if(before!=subscription)Watch();
         }
     }
     void Feedback(string text,string color=Muted,string remedy=""){
@@ -770,15 +801,23 @@ partial class Setup {
         Busy(false,"");
         Report(r,i);
     }
-    void Run(){
+    Window CreateMainWindow(){
         var area=SystemParameters.WorkArea;
         double scale=Math.Min(1,Math.Min((area.Width-34)/root.Width,(area.Height-65)/root.Height));
         var host=new Viewbox{Width=root.Width*scale,Height=root.Height*scale,Child=root,Stretch=Stretch.Uniform};
         window=new Window{Title="轻智能 · Codex 状态灯",WindowStartupLocation=WindowStartupLocation.CenterScreen,
             SizeToContent=SizeToContent.WidthAndHeight,ResizeMode=ResizeMode.CanMinimize,Content=host,Icon=ImageAsset("App.ico"),
             Background=Ink("#EEF4FD")};
-        window.ContentRendered+=delegate{Start();};
-        window.Closed+=delegate{closed=true;++subscription;};
+        window.Closed+=delegate{
+            window=null;
+            host.Child=null;
+            ringTimer.Stop();
+            ++lookup;++titleRequest;++generation;checking=false;
+            suppress=true;key.Clear();suppress=false;
+            lights.ItemsSource=null;
+            if(overview!=null){page="Overview";return;}
+            closed=true;++subscription;
+        };
         window.Activated+=delegate{
             if(!busy && page=="Guide" && ((DateTime.UtcNow-checkedAt).TotalSeconds>4 || Btn("RefreshTrust").Visibility==Visibility.Visible))Check();
         };
@@ -787,7 +826,13 @@ partial class Setup {
             if(page=="Details"||page=="Notifications"){Go("Guide");Check();}
             else if(page=="Form"&&stored)Back();else window.Close();
         }};
-        new Application().Run(window);
+        return window;
+    }
+    void Run(){
+        var app=new Application{ShutdownMode=ShutdownMode.OnLastWindowClose};
+        var main=CreateMainWindow();
+        main.ContentRendered+=delegate{Start();};
+        app.Run(main);
     }
     [DllImport("shell32.dll",CharSet=CharSet.Unicode)]
     static extern int SetCurrentProcessExplicitAppUserModelID(string appID);

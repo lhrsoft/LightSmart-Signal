@@ -51,9 +51,12 @@ def clock_minutes(zone, stamp):
         return -1
 
 
-def read_plan(cfg, now=None):
+def read_plan(cfg, now=None, *, revision=None):
     s=settings(cfg)
-    plan=device.api(s.region,s.key,ring.ROUTE.format(s.device),timeout=4)
+    path=ring.ROUTE.format(s.device)
+    if revision and device.question_preview(revision) and ring.cards.supported(s.region):
+        path+='?details=1'
+    plan=device.api(s.region,s.key,path,timeout=4)
     n=ring.membership(plan)
     parts=plan.get('ranges')
     slots=plan['slots']
@@ -84,6 +87,9 @@ def read_plan(cfg, now=None):
     result=dict(result='plan',source='ring',online='ready' if plan['online'] else 'offline',
                 hosts=n,slots=slots,mode=d['mode'],canDisplay='display' in plan,color=f"{d['rgb']:06X}",
                 level=d['brightness'],speed=d['speed'],minute=minute,mask=mask)
+    if revision and device.question_preview(revision) and 'taskDetails' in plan and type(plan.get('taskDetailsVersion')) is int and plan['taskDetailsVersion']==1:
+        result['taskDetailsVersion']=1
+        result['taskDetails']=ring.cards.listing(plan,True,local_refs(cfg,now))
     return result,parts
 
 
@@ -182,7 +188,7 @@ def switch(old,cfg,plan):
 
 
 def handle(cfg,event,*,on_choice=None):
-    if not ring.events.relevant(event):return
+    if not ring.relevant(event):return
     with closing(ring.database()) as db:
         local=db.execute('SELECT lamp FROM local_ring WHERE enabled=1').fetchone()
         if local!=(ring.target(settings(cfg)),):return
@@ -227,17 +233,41 @@ def allocation(cfg,parts,now=None):
                 overflow=ack.get('overflow',0))
 
 
-def observe(cfg):
+def local_refs(cfg, now=None):
+    path=ring.DATA/'tasks.sqlite'
+    if not path.is_file():return set()
+    try:
+        with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True,timeout=.35)) as db:
+            row=db.execute('SELECT ack FROM local_ring WHERE lamp=? AND enabled=1',
+                           (ring.target(settings(cfg)),)).fetchone()
+        ack=json.loads(row[0]) if row and row[0] else {}
+        if 0 <= (time.time() if now is None else now)-ack.get('at',0) < 90:
+            return set(ack.get('refs',[]))
+    except (sqlite3.Error,ValueError,TypeError):
+        pass
+    return set()
+
+
+def observe(cfg, revision):
     next_poll=0
     failures=0
+    previous=None
     for line in sys.stdin.buffer:
         if line.strip()!=b'poll':return
+        meta={}
+        if device.load(meta,allow_ring=True)!=cfg or meta['vault']!=revision:
+            print('{"result":"changed"}',flush=True)
+            return
+        preference=device.question_preview(revision)
+        if previous!=preference:
+            next_poll=0
+            previous=preference
         if time.monotonic()>=next_poll:
             try:
-                if device.load(allow_ring=True)!=cfg:
+                view,parts=read_plan(cfg,revision=revision)
+                if device.load(meta,allow_ring=True)!=cfg or meta['vault']!=revision:
                     print('{"result":"changed"}',flush=True)
                     return
-                view,parts=read_plan(cfg)
                 view.update(allocation(cfg,parts))
                 failures=0
             except Exception as exc:

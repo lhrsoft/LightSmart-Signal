@@ -1,7 +1,8 @@
 {
   "name": "LightSmart Signal for Windows",
   "version": 1,
-  "appVersion": "1.6.7",
+  "appVersion": "1.7.0",
+  "taskDetails": "Ring 24 and paired mode default to 通知与同步 → 任务详情. Before connecting, tell the user that the current task title, plan step and counts, start time and pending question can be viewed on their account or by clients with their developer key. Preserve an explicit 通用提醒 preference. The widget is read-only. Do not retrieve conversations, fabricate progress or send commands, prompts, options, answers or credentials.",
   "notificationContent": "Question text is the default for authorized Codex choice alerts. Preserve explicit generic settings. Tell the user that question titles may appear on subscribed iPhones' lock screens and can be hidden in 通知内容 → 通用提醒. Do not change notification permissions, read chat logs, forward answers or send a separate alert.",
   "versionCheck": "Before building, compare appVersion with windowsConfigurator.version in both official guides and the AssemblyVersion in src/Setup.cs. Verify that both guides pin the same source commit and install.json SHA-256. Stop on mismatch. After installing, verify the installed EXE version and run the installer verification. If another version is present, do not register a second feed, replace unknown files or claim it has been upgraded.",
   "platform": "Windows 10/11 x64, standard user, PowerShell 7 x64 or Windows PowerShell 5.1 x64, .NET Framework 4.8 or later, Codex desktop with user hooks",

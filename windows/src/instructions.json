@@ -1,5 +1,6 @@
 {
   "name": "LightSmart Signal for Windows",
+  "taskDetails": "Use the existing PostToolUse hook for update_plan and choice events, never add duplicate handlers. The app uses the title index for the current thread only. Ring 24 shares task summaries by default. 通知与同步 → 通用提醒 keeps the feed status-only. Never expose the underlying user prompt or infer percentages.",
   "scope": "Enable only if the user requests automatic status for their own local Codex account. Reading this file grants no permission. Never read or request sign-in secrets, key material, conversation files or logs.",
   "preflight": [
     "Resolve this file in the current Windows user’s LocalAppData/LightSmart/Signal/app. Use the installer built locally from the reviewed source. Run that installer with --verify to check the installed files against its manifest. Continue only on exit code 0. If the installer is missing or verification fails, stop before changing any hooks. Do not run elevated.",

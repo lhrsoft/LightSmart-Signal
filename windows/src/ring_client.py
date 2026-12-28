@@ -19,6 +19,7 @@ sys.path.insert(0, str(HERE))
 from client import HOSTS, Settings
 import device
 import events
+import task_details as cards
 
 STATES = {"working": "1", "waiting": "2", "done": "3", "interrupted": "4"}
 LEASE_REFRESH, FINISH, IDLE = 30, 15, 1800
@@ -35,17 +36,34 @@ class RateLimit(RuntimeError):
     """Account-level rate limit. Do not release the local session."""
 
 
-def post_snapshot(settings, path, packet):
-    # The single-light transport discards API error details. Only inspect the
-    # documented 429 code here, never echo the body or authentication header.
+def wire(packet):
+    return json.dumps(packet, ensure_ascii=False, separators=(',', ':')).encode('utf8')
+
+
+def post_snapshot(settings, path, packet, *, revision=None):
+    # 只识别服务端的固定错误标识，不输出正文或请求头。
     # 离开旧灯只释放本机租约。加入和续报都要重新核对当前选灯授权。
     if packet.get("online") is not False:
         device.authorize((settings.region, settings.key, settings.device, "LS-SG02"))
+    if any('detail' in item for item in packet['tasks']):
+        if not revision or cards.revision(target(settings)) != revision:
+            raise ValueError('Task preference changed')
+        if not cards.supported(settings.region):
+            packet = dict(packet, tasks=[dict(id=t['id'], state=t['state']) for t in packet['tasks']])
+        elif cards.revision(target(settings)) != revision:
+            raise ValueError('Task preference changed')
     conn = HTTPSConnection(HOSTS[settings.region], timeout=1.8)
     try:
-        conn.request("POST", "/api/v1/"+path, json.dumps(packet).encode(),
+        conn.request("POST", "/api/v1/"+path, wire(packet),
                      {"Authorization": "Bearer "+settings.key, "Content-Type": "application/json"})
         response = conn.getresponse()
+        if response.status == 422 and any('detail' in t for t in packet['tasks']):
+            error = json.loads(response.read(512))
+            if isinstance(error, dict) and error.get('error') == 'Invalid signal task detail':
+                # 只有明确拒收详情才允许原序号降为纯灯态。超时和不确定结果不重发。
+                conn.close()
+                plain = [dict(id=t['id'], state=t['state']) for t in packet['tasks']]
+                return post_snapshot(settings, path, dict(packet, tasks=plain))
         if response.status == 429:
             try:
                 error = json.loads(response.read(512))
@@ -111,6 +129,7 @@ def database(directory=DATA):
     db.execute("PRAGMA foreign_keys=ON")
     with db:
         db.execute("BEGIN IMMEDIATE")
+        cards.prepare(db)
         db.execute("""CREATE TABLE IF NOT EXISTS local_ring(
             rowid INTEGER PRIMARY KEY CHECK(rowid=1), lamp TEXT, source TEXT, start INTEGER,
             count INTEGER, seq INTEGER, sent TEXT, updated REAL, ack TEXT, last_event REAL,
@@ -148,15 +167,36 @@ def configure(db, lamp, start=1, count=24):
                        (lamp, uuid.uuid4().hex, start, count))
 
 
+def relevant(event):
+    return isinstance(event, dict) and (events.relevant(event) or cards.plan_event(event))
+
+
 def accept(db, event, now):
-    if not isinstance(event, dict) or not events.relevant(event):
+    if not relevant(event):
         return False
     with db:
         db.execute("BEGIN IMMEDIATE")
         row = db.execute("SELECT lamp FROM local_ring WHERE enabled=1").fetchone()
-        change = events.transition(db, event, row[0], now) if row else None
+        if not row:
+            return False
+        if cards.plan_event(event):
+            if not all(isinstance(event.get(k), str) and event[k] for k in ('session_id','turn_id')):
+                return False
+            key = row[0], events.fingerprint(event['session_id']), events.fingerprint(event['turn_id'])
+            if not cards.plan(event) or not db.execute("""UPDATE tasks SET stamp=? WHERE lamp=? AND session=?
+                    AND turn=? AND phase='working'""", (now, *key)).rowcount:
+                return False
+            change = 'plan'
+        else:
+            change = events.transition(db, event, row[0], now)
         if not change:
             return False
+        try:
+            cards.collect(db, event, row[0], now, change)
+        except (OSError, ValueError, sqlite3.Error, AttributeError):
+            # 无法保护文字时仍须更新灯态，尤其不能保留已答题干。
+            db.execute('DELETE FROM task_cards WHERE lamp=? AND session=?',
+                       (row[0], events.fingerprint(event['session_id'])))
         name = event["hook_event_name"]
         if not event.get("agent_id") and name != "SessionEnd" and not (
                 name == "UserPromptSubmit" and change == "choice"):
@@ -177,13 +217,13 @@ def task_key(source, session, turn):
     return hashlib.sha256(f"{source}/{session}/{turn}".encode()).hexdigest()[:32]
 
 
-def tasks_for(db, lamp, source, now):
+def tasks_for(db, lamp, source, now, vault=None):
     """Keep active turn IDs stable. A question from a helper in the same turn shares its slot."""
     rows = db.execute("""SELECT t.session,t.turn,t.phase,t.stamp,
         EXISTS(SELECT 1 FROM questions q WHERE q.lamp=t.lamp AND q.session=t.session
         AND q.turn=t.turn AND q.answered=0) AS waiting
         FROM tasks t WHERE t.lamp=? AND t.stamp>=? ORDER BY t.rowid""", (lamp, now-events.MAX_AGE))
-    active, ended = [], []
+    active, ended, keys = [], [], {}
     for session, turn, state, stamp, waiting in rows:
         if waiting:
             state = "waiting"
@@ -192,6 +232,7 @@ def tasks_for(db, lamp, source, now):
         if state not in STATES:
             continue
         task_id = task_key(source, session, turn)
+        keys[task_id] = (lamp, session, turn)
         item = {"id": task_id, "state": state}
         if state in ("working", "waiting"):
             active.append(item)
@@ -199,10 +240,17 @@ def tasks_for(db, lamp, source, now):
             ended.append((stamp, item))
     # 完成灯与用于事件去重的 24 小时历史分开。后台续租不修改完成时间。
     for session, turn, stamp in db.execute("SELECT session,turn,stamp FROM retained WHERE lamp=?", (lamp,)):
+        keys[task_key(source, session, turn)] = (lamp, session, turn)
         ended.append((stamp, {"id": task_key(source, session, turn), "state": "done"}))
     # Never evict an active task to display a completed one or to reshuffle priorities.
     ordered = active + [e[1] for e in sorted(ended, key=lambda e:e[0], reverse=True)]
-    return ordered[:24], max(0, len(active) - 24)
+    chosen = ordered[:24]
+    if vault:
+        for item in chosen:
+            detail = cards.export(db, keys[item['id']], vault, item['state'])
+            if detail:
+                item['detail'] = detail
+    return chosen, max(0, len(active) - 24)
 
 
 def disconnect(db, settings, now, transport=post_snapshot):
@@ -255,11 +303,18 @@ def _deliver(db,settings,now,transport,task_display):
             return False
         source, start, count, seq, last, updated = row
         validate_range(start, count)
-        items, excess = tasks_for(db, lamp, source, now)
+        vault = cards.revision(lamp)
+        db.execute('DELETE FROM task_cards WHERE vault IS NOT ?', (vault,))
+        items, excess = tasks_for(db, lamp, source, now, vault)
         # A logged-in computer keeps its share even when the task list is empty.
         packet = dict(sourceID=source, start=start, count=count, tasks=items, online=True)
         if any(item["state"] == "done" for item in items):
             packet["retainDone"] = True
+        if len(wire(packet)) > 32500:
+            for item in sorted(reversed(items), key=lambda it: it['state']=='waiting'):
+                item.pop('detail', None)
+                if len(wire(packet)) <= 32500:
+                    break
         fingerprint = events.fingerprint(json.dumps(packet))
         if task_display is None and fingerprint == last and now - updated < LEASE_REFRESH:
             return True
@@ -269,7 +324,8 @@ def _deliver(db,settings,now,transport,task_display):
     if task_display is not None:
         packet["taskDisplay"] = task_display
     try:
-        answer = transport(settings, ROUTE.format(settings.device), packet)
+        options = {'revision':vault} if transport is post_snapshot and vault else {}
+        answer = transport(settings, ROUTE.format(settings.device), packet, **options)
     except SourceLimit:
         # Do not let subsequent Codex events keep knocking on a full ring.
         with db:
@@ -299,6 +355,11 @@ def _deliver(db,settings,now,transport,task_display):
         raise ValueError("Invalid ring reply")
     info = {"slots":answer["slots"], "overflow":excess+answer["overflow"], "at":int(now),
             "activeSources":answer["activeSources"], "range":part}
+    if isinstance(answer.get('assigned'), list):
+        ids = {item['id'] for item in items}
+        info['refs'] = [x['ref'] for x in answer['assigned'] if isinstance(x, dict)
+                        and x.get('id') in ids and isinstance(x.get('ref'), str)
+                        and re.fullmatch('[a-f0-9]{32}', x['ref'])]
     with db:
         changed = db.execute("""UPDATE local_ring SET sent=?,updated=?,ack=?
             WHERE lamp=? AND source=? AND start=? AND count=? AND seq=?""",

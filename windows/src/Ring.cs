@@ -1,14 +1,18 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
 partial class LiveState {
+    public int taskDetailsVersion {get;set;}
+    public RingTask[] taskDetails {get;set;}
     public bool canDisplay {get;set;}
     public int hosts {get;set;}
     public string slots {get;set;}
@@ -21,6 +25,20 @@ partial class LiveState {
     public int first {get;set;}
     public int count {get;set;}
     public int overflow {get;set;}
+}
+
+class RingTask {
+    public string @ref {get;set;}
+    public int source {get;set;}
+    public int slot {get;set;}
+    public string state {get;set;}
+    public bool local {get;set;}
+    public string title {get;set;}
+    public string step {get;set;}
+    public string question {get;set;}
+    public int? completed {get;set;}
+    public int? total {get;set;}
+    public long? startedAt {get;set;}
 }
 
 partial class Setup {
@@ -37,7 +55,10 @@ partial class Setup {
 
     void SetupRing(){
         Find<Image>("RingProduct").Source=ImageAsset("Ring.png");
-        var layer=Find<Canvas>("Pixels");
+        SetupPixels(Find<Canvas>("Pixels"),cells,marks);
+        SetupCounters();
+    }
+    static void SetupPixels(Canvas layer,Grid[] cells,Rectangle[] marks){
         // 与手机和官网共用 960 × 640 斜视图，先旋转灯盘，再按相机仰角投影。
         double xy=Math.Sqrt(95*95+64.8*64.8), dist=Math.Sqrt(xy*xy+75*75);
         var projection=new Matrix();
@@ -57,6 +78,8 @@ partial class Setup {
             cell.Children.Add(new Rectangle{RadiusX=6,RadiusY=6,Margin=new Thickness(4),Fill=Brushes.White,Opacity=.25});
             layer.Children.Add(cell);cells[i]=cell;
         }
+    }
+    void SetupCounters(){
         for(int i=0;i<4;i++){
             counters[i]=new TextBlock{FontSize=14,FontWeight=FontWeights.Medium,
                 Margin=new Thickness(6,0,0,0),VerticalAlignment=VerticalAlignment.Center,Visibility=Visibility.Collapsed};
@@ -157,6 +180,8 @@ partial class Setup {
         Watch();
     }
     void DisplayRing(LiveState s){
+        FilterDetails(s);
+        RefreshOverview(s);
         if(s.result=="syncing" && latest!=null && latest.result=="plan"){
             // 保留上次读到的真实任务，标明暂未更新，停止操作直到握手完成。
             latest=s;
@@ -180,16 +205,14 @@ partial class Setup {
         Text("SavedText").Foreground=Ink(!online?Muted:Green);
         Show("Membership",valid && Find<Border>("RingPanel").Visibility==Visibility.Visible);
         Btn("Membership").Content=singleId!=""?(s.joined?"暂停灯环":"连接灯环"):(s.joined?"断开本机":"连接本机");
-        // 标题和四个状态数共用同一份灯位统计。完成和中断仍占灯位，不计入进行中。
+        // 排队中的工作也算进行中，不占灯位。已完成和中断的任务只计入各自的状态。
         var counts=new int[4];
-        if(valid)foreach(char slot in s.slots){
-            if(slot>='1'&&slot<='4')counts[slot-'1']++;
-        }
+        if(valid)foreach(var task in VisibleTasks(s))counts[Array.IndexOf(states,task.state)]++;
         int kind=Array.IndexOf(effects,s.mode);
         string mode=s.result=="syncing"?"正在同步灯环":!valid?"暂时无法同步":kind<0?"AI 工作状态":effectTitles[kind];
         string detail="";
         if(valid){
-            if(s.mode=="tasks")detail="进行中 "+(counts[0]+counts[1])+" · 灯位 "+counts.Sum()+"/24";
+            if(s.mode=="tasks")detail="进行中 "+(counts[0]+counts[1])+" · 灯位 "+s.slots.Count(c=>c!='0')+"/24";
             else if(s.mode=="clock")detail=s.minute<0?"时区不可用":(s.minute/60).ToString("00")+":"+(s.minute%60).ToString("00");
             else if(s.mode!="off")detail="亮度 "+s.level+"%"+(s.mode=="steady"?"":" · "+(4.0/seconds[s.speed-1]).ToString("0.0")+"×");
         }
@@ -212,6 +235,7 @@ partial class Setup {
         Text("ActionTitle").Text=singleId!=""?"点选状态同时试灯，灯环试亮 8 秒":manual?"点选状态，切回 AI 并试灯 8 秒":"点选状态，用空闲灯位试灯 8 秒";
         for(int i=0;i<4;i++){
             int count=counts[i];
+            counters[i].FontSize=count>=100?12:14;
             counters[i].Text=valid?count.ToString():"—";
             choices[i].IsEnabled=RingReady(s);
             choices[i].Background=Ink(i==highlighted?"#1D385A":"#FBFDFF");
@@ -264,7 +288,7 @@ partial class Setup {
         if(s.mode=="reverseRainbow")period*=.75;
         double phase=time/period%1;
         double level=Math.Max(.01,Math.Min(1,s.level/100.0));
-        Color chosen=Ink("#"+s.color).Color;
+        Color chosen=s.mode=="tasks"?palette[0]:Ink("#"+s.color).Color;
         for(int i=0;i<24;i++){
             double amount=level;
             Color color=chosen;
@@ -314,5 +338,328 @@ partial class Setup {
             marks[i].Fill=new SolidColorBrush(color);
             ((DropShadowEffect)marks[i].Effect).Color=color;
         }
+    }
+
+    // 小组件没有第二个后台任务，也不向灯发送任何命令。
+    Overview overview;
+    void OpenOverview(){
+        if(!stored||!isRing||page!="Guide"||closed)return;
+        if(overview==null){
+            overview=new Overview(this);
+            RefreshOverview(latest);
+            if(!preview)overview.window.Show();
+        }else if(!preview)overview.window.Activate();
+    }
+    void CloseOverview(){
+        if(overview!=null)overview.window.Close();
+    }
+    void FilterDetails(LiveState view){
+        if(view==null || view.taskDetails==null)return;
+        if(view.result!="plan" || view.online!="ready" || view.taskDetailsVersion!=1 || view.taskDetails.Length>192){
+            view.taskDetails=null;return;
+        }
+        foreach(var item in view.taskDetails){
+            if(item==null)continue;
+            if(item.state!="waiting")item.question=null;
+            if(shareTasks&&questionPreview)continue;
+            // 通用提醒不保留任何任务文字或进度，本机与其他主机遵循同一个选项。
+            item.title=item.step=item.question=null;
+            item.startedAt=null;item.completed=item.total=null;
+        }
+    }
+    void RefreshOverview(LiveState view){
+        if(overview==null)return;
+        overview.Render(view);
+    }
+    sealed class Overview {
+        readonly Setup owner;
+        public readonly Window window;
+        public readonly Grid card;
+        readonly Grid[] lamps=new Grid[24];
+        readonly Rectangle[] lights=new Rectangle[24],outline=new Rectangle[24];
+        readonly DispatcherTimer clock=new DispatcherTimer{Interval=TimeSpan.FromSeconds(15)};
+        readonly Dictionary<string,Button> rows=new Dictionary<string,Button>();
+        readonly string[] textColors={"#1367D7","#AD5002","#087D48","#B33925"};
+        readonly StackPanel list;
+        readonly ScrollViewer all,detail;
+        string selected="",waiting="",rowOrder="",projected="";
+        T Part<T>(string name) where T:class{return (T)card.FindName(name);}
+        TextBlock Label(string name){return Part<TextBlock>(name);}
+        Button Action(string name){return Part<Button>(name);}
+        static Visibility Visible(bool value){return value?Visibility.Visible:Visibility.Collapsed;}
+        public Overview(Setup setup){
+            owner=setup;
+            card=(Grid)((DataTemplate)owner.root.Resources["OverviewCard"]).LoadContent();
+            list=Part<StackPanel>("Rows");
+            all=Part<ScrollViewer>("TaskList");
+            detail=Part<ScrollViewer>("TaskDetail");
+            Part<Border>("Logo").Background=owner.Find<Border>("Brand").Background;
+            Part<Image>("WidgetProduct").Source=owner.Find<Image>("RingProduct").Source;
+            SetupPixels(Part<Canvas>("WidgetPixels"),lamps,lights);
+            for(int i=0;i<24;i++){
+                outline[i]=new Rectangle{Margin=new Thickness(-9),RadiusX=16,RadiusY=16,StrokeThickness=3.5,Opacity=0};
+                lamps[i].Children.Add(outline[i]);
+            }
+            var work=SystemParameters.WorkArea;
+            double scale=Math.Min(1,Math.Min(work.Width/card.Width,work.Height/card.Height));
+            window=new Window{Title="轻智能 · Ring 24",Icon=ImageAsset("App.ico"),WindowStyle=WindowStyle.None,
+                AllowsTransparency=true,Background=Brushes.Transparent,ResizeMode=ResizeMode.NoResize,
+                Width=card.Width*scale,Height=card.Height*scale,WindowStartupLocation=WindowStartupLocation.CenterScreen,
+                Content=new Viewbox{Child=card,Stretch=Stretch.Uniform}};
+            Part<DockPanel>("WidgetHeader").MouseLeftButtonDown+=Drag;
+            Part<StackPanel>("WidgetBoard").MouseLeftButtonDown+=Drag;
+            Action("Settings").Click+=delegate{
+                if(owner.window==null){
+                    owner.CreateMainWindow();
+                    owner.Go("Guide");
+                    if(owner.preview)return;
+                    owner.window.Show();
+                    owner.Check();
+                }
+                if(owner.preview)return;
+                owner.window.WindowState=WindowState.Normal;
+                owner.window.Activate();
+            };
+            Action("Dismiss").Click+=delegate{window.Close();};
+            Action("AllTasks").Click+=delegate{Back();};
+            Action("Pin").Click+=delegate{
+                window.Topmost=!window.Topmost;
+                var pin=Action("Pin");
+                pin.ToolTip=window.Topmost?"取消置顶":"置顶";
+                System.Windows.Automation.AutomationProperties.SetName(pin,(string)pin.ToolTip);
+                pin.Background=window.Topmost?Ink("#E5F1FF"):Brushes.Transparent;
+                var mark=Part<System.Windows.Shapes.Path>("PinMark");
+                mark.LayoutTransform=new RotateTransform(window.Topmost?0:37);
+                mark.Stroke=Ink(window.Topmost?PrimaryColor:Muted);
+            };
+            window.PreviewKeyDown+=(sender,e)=>{
+                if(e.Key!=Key.Escape)return;
+                if(selected!="")Back();else window.Close();
+                e.Handled=true;
+            };
+            window.Closed+=delegate{
+                clock.Stop();Reset();
+                owner.overview=null;
+                if(owner.window==null&&owner.page=="Overview"){owner.closed=true;owner.latest=null;}
+                if(owner.page!="Guide"||owner.closed)++owner.subscription;
+            };
+            clock.Tick+=delegate{RefreshTimes();};
+            if(!owner.preview)clock.Start();
+        }
+        void Drag(object sender,MouseButtonEventArgs e){
+            if(e.LeftButton==MouseButtonState.Pressed && window.IsVisible)window.DragMove();
+        }
+        int State(RingTask item){return Array.IndexOf(owner.states,item.state);}
+        static string Lamp(RingTask item){return item.slot==0?"排队":item.slot.ToString("00")+" 号灯";}
+        static string Title(RingTask item){return String.IsNullOrWhiteSpace(item.title)?(item.slot==0?"排队任务":Lamp(item)):item.title;}
+        static string Host(RingTask item){return item.local?"本机":item.source>0?"主机 "+item.source:"";}
+        static string Progress(RingTask item){
+            return item.total>0&&item.total<=1000000&&item.completed>=0&&item.completed<=item.total?
+                item.completed+" / "+item.total:"";
+        }
+        static string Duration(RingTask item){
+            if(!item.startedAt.HasValue)return "";
+            DateTime epoch=new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc);
+            long stamp=item.startedAt.Value,elapsed=(long)(DateTime.UtcNow-epoch).TotalSeconds-stamp;
+            if(stamp<=0||elapsed<0)return "";
+            if(item.state=="done"||item.state=="interrupted")return "开始于 "+epoch.AddSeconds(stamp).ToLocalTime().ToString("MM-dd HH:mm");
+            if(elapsed<60)return "刚刚开始";
+            long mins=elapsed/60;
+            return "已用 "+(mins<60?mins+" 分钟":mins/60+" 小时"+(mins%60==0?"":" "+mins%60+" 分钟"));
+        }
+        static string Summary(RingTask item){
+            return String.Join(" · ",new[]{Host(item),Lamp(item),Duration(item)}.Where(s=>s!=""));
+        }
+        static string Snippet(RingTask item){
+            if(item.state=="waiting"&&!String.IsNullOrWhiteSpace(item.question))return item.question;
+            return item.step??"";
+        }
+        static void TimeLabel(Button row,RingTask item){
+            var progress=(TextBlock)row.FindName("Progress");
+            var amount=Progress(item);
+            progress.Text=item.state=="waiting"?"":amount!=""?amount:Duration(item);
+            progress.Visibility=Visible(progress.Text!="");
+            ((DockPanel)row.FindName("Subline")).Visibility=Visible(item.state!="done" && (progress.Text!=""||Snippet(item)!=""));
+        }
+        void RefreshTimes(){
+            foreach(var row in rows.Values){
+                var item=(RingTask)row.Tag;
+                TimeLabel(row,item);
+                if(item.@ref==selected)Label("DetailMeta").Text=Summary(item);
+            }
+        }
+        void Reset(){
+            rows.Clear();list.Children.Clear();selected=waiting=rowOrder=projected="";
+            Part<WrapPanel>("WidgetLegend").Children.Clear();
+            ClearDetail();
+            foreach(var c in lamps){
+                c.BeginAnimation(UIElement.OpacityProperty,null);c.Opacity=0;
+            }
+        }
+        void ClearDetail(){
+            detail.Visibility=Visibility.Collapsed;
+            all.Visibility=Visibility.Visible;
+            foreach(string id in new[]{"DetailTitle","DetailState","DetailStep","DetailQuestion","DetailMeta"})Label(id).Text="";
+            FocusSlot(0);
+        }
+        void Back(){
+            Button from;
+            rows.TryGetValue(selected,out from);
+            selected="";ClearDetail();
+            if(from!=null)from.Focus();
+        }
+        void More(RingTask item){
+            var k=State(item);
+            bool opening=selected!=item.@ref;
+            selected=item.@ref;
+            all.Visibility=Visibility.Collapsed;
+            detail.Visibility=Visibility.Visible;
+            Label("DetailTitle").Text=Title(item);
+            Label("DetailMeta").Text=Summary(item);
+            Label("DetailStep").Text=item.step??"";
+            Label("DetailStep").Visibility=Visible(!String.IsNullOrWhiteSpace(item.step));
+            Label("DetailQuestion").Text=item.question??"";
+            Label("DetailQuestion").Visibility=Visible(!String.IsNullOrWhiteSpace(item.question));
+            var amount=Progress(item);
+            Label("DetailState").Text=owner.names[k]+(amount==""?"":" · "+amount);
+            Label("DetailState").Foreground=Ink(textColors[k]);
+            Part<Border>("DetailCard").Background=Ink(owner.surfaces[k]);
+            Part<Ellipse>("DetailDot").Fill=Ink(owner.colors[k]);
+            var track=Part<Border>("Track");
+            track.Visibility=Visible(amount!="");
+            if(amount!=""){
+                var columns=((Grid)track.Child).ColumnDefinitions;
+                columns[0].Width=new GridLength(item.completed.Value,GridUnitType.Star);
+                columns[1].Width=new GridLength(item.total.Value-item.completed.Value,GridUnitType.Star);
+            }
+            if(opening){detail.ScrollToTop();Action("AllTasks").Focus();}
+            FocusSlot(item.slot);
+        }
+        void FocusSlot(int slot){
+            for(int i=0;i<24;i++)outline[i].Opacity=slot==i+1?.95:0;
+        }
+        void Project(string slots){
+            if(projected==slots)return;
+            projected=slots;
+            for(int i=0;i<24;i++){
+                int state=slots[i]-'1';
+                var cell=lamps[i];
+                cell.BeginAnimation(UIElement.OpacityProperty,null);
+                cell.Opacity=state<0?0:1;
+                if(state<0)continue;
+                lights[i].Fill=outline[i].Stroke=Ink(owner.colors[state]);
+                ((DropShadowEffect)lights[i].Effect).Color=owner.palette[state];
+                if(state<2 && !owner.preview && SystemParameters.ClientAreaAnimation)
+                    cell.BeginAnimation(UIElement.OpacityProperty,new System.Windows.Media.Animation.DoubleAnimation(1,.4,TimeSpan.FromSeconds(2)){
+                        AutoReverse=true,RepeatBehavior=System.Windows.Media.Animation.RepeatBehavior.Forever,
+                        EasingFunction=new System.Windows.Media.Animation.SineEase{EasingMode=System.Windows.Media.Animation.EasingMode.EaseInOut}});
+            }
+        }
+        void UpdateTask(Button row,RingTask item){
+            int k=State(item);
+            row.Tag=item;
+            var status=(TextBlock)row.FindName("State");
+            status.Text=owner.names[k];status.Foreground=Ink(textColors[k]);
+            ((TextBlock)row.FindName("Number")).Text=item.slot==0?"排队":item.slot.ToString("00");
+            ((TextBlock)row.FindName("Number")).Visibility=Visible(!String.IsNullOrWhiteSpace(item.title));
+            ((TextBlock)row.FindName("Title")).Text=Title(item);
+            ((TextBlock)row.FindName("Host")).Text=Host(item);
+            var caption=(TextBlock)row.FindName("Description");
+            caption.Text=Snippet(item);
+            if(k==1){
+                row.Background=Ink("#FFF5E7");
+                caption.FontSize=14;caption.Foreground=Ink("#713709");
+                ((TextBlock)row.FindName("Number")).Foreground=Ink(textColors[k]);
+            }
+            ((Ellipse)row.FindName("Dot")).Fill=Ink(owner.colors[k]);
+            ((Border)row.FindName("Halo")).Background=Ink("#1C"+owner.colors[k].Substring(1));
+            TimeLabel(row,item);
+            System.Windows.Automation.AutomationProperties.SetName(row,Title(item)+"，"+Host(item)+"，"+owner.names[k]);
+        }
+        void AddTask(RingTask item,bool divider){
+            var row=(Button)((DataTemplate)owner.root.Resources["WidgetRow"]).LoadContent();
+            UpdateTask(row,item);
+            row.Click+=delegate{More((RingTask)row.Tag);};
+            row.MouseEnter+=delegate{FocusSlot(((RingTask)row.Tag).slot);};
+            row.MouseLeave+=delegate{if(selected=="")FocusSlot(0);};
+            row.GotKeyboardFocus+=delegate{FocusSlot(((RingTask)row.Tag).slot);};
+            row.LostKeyboardFocus+=delegate{if(selected=="")FocusSlot(0);};
+            if(divider)list.Children.Add(new Border{Height=1,Margin=new Thickness(40,0,12,0),Background=Ink("#E7EDF6")});
+            list.Children.Add(row);rows[item.@ref]=row;
+        }
+        void Counts(List<RingTask> items){
+            var legend=Part<WrapPanel>("WidgetLegend");
+            legend.Children.Clear();
+            var counts=new int[4];
+            foreach(var item in items)counts[State(item)]++;
+            Label("ActiveSummary").Text=counts[0]+counts[1]+" 个进行中";
+            foreach(int k in new[]{1,0,2,3}){
+                if(counts[k]==0)continue;
+                var pair=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(6,2,6,2)};
+                pair.Children.Add(new Ellipse{Width=8,Height=8,Fill=Ink(owner.colors[k]),VerticalAlignment=VerticalAlignment.Center});
+                pair.Children.Add(new TextBlock{FontSize=12,Text=owner.names[k]+" "+counts[k],Margin=new Thickness(6,0,0,0),Foreground=Ink("#58708C")});
+                legend.Children.Add(pair);
+            }
+        }
+        public void Render(LiveState view){
+            bool valid=view!=null && view.result=="plan" && view.online=="ready" && view.slots!=null && view.slots.Length==24 && view.slots.All(c=>c>='0'&&c<='4');
+            Label("HostCount").Text=valid?view.hosts+" 台主机":"待同步";
+            var empty=Label("Empty");
+            if(!valid){
+                Reset();empty.Visibility=Visibility.Visible;
+                empty.Text=view==null||view.result=="syncing"?"正在同步灯环":view.online=="offline"?"灯环离线":"暂时无法同步";
+                Label("ActiveSummary").Text="Ring 24";Label("WidgetStatus").Text="";
+                return;
+            }
+            var tasks=owner.VisibleTasks(view);
+            Counts(tasks);Project(view.slots);
+            int queued=Math.Max(view.overflow,tasks.Count(t=>t.slot==0));
+            string status=view.mode!="tasks"?"灯环正在显示其他模式":"";
+            if(queued>0)status+=(status==""?"":" · ")+"排队 "+queued;
+            Label("WidgetStatus").Text=status;
+            Label("WidgetStatus").Visibility=Visible(status!="");
+            empty.Visibility=Visible(tasks.Count==0);empty.Text="等待 Codex 任务";
+            string focus=rows.Where(p=>p.Value.IsKeyboardFocused).Select(p=>p.Key).FirstOrDefault();
+            var head=tasks.FirstOrDefault(t=>t.state=="waiting");
+            var first=head==null?"":head.@ref;
+            if(first!="" && first!=waiting){all.ScrollToTop();focus=null;}
+            waiting=first;
+            // 只有行顺序或任务状态发生变化时重建列表，更新步骤时保留焦点和滚动位置。
+            string order=String.Join("|",tasks.Select(t=>t.@ref+":"+t.state));
+            if(order!=rowOrder){
+                rows.Clear();list.Children.Clear();
+                for(int i=0;i<tasks.Count;i++)
+                    AddTask(tasks[i],i>0 && tasks[i-1].state!="waiting" && tasks[i].state!="waiting");
+                rowOrder=order;
+            }else foreach(var task in tasks)UpdateTask(rows[task.@ref],task);
+            if(rows.ContainsKey(selected))More((RingTask)rows[selected].Tag);
+            else{
+                if(selected!=""){selected="";ClearDetail();}
+                if(focus!=null&&rows.ContainsKey(focus))rows[focus].Focus();
+            }
+        }
+    }
+    List<RingTask> VisibleTasks(LiveState view){
+        var result=new List<RingTask>();
+        var ids=new HashSet<string>();
+        var occupied=new HashSet<int>();
+        foreach(var item in view.taskDetails??new RingTask[0]){
+            if(item==null || item.source<1 || item.source>4 || item.slot<0 || item.slot>24 ||
+               !System.Text.RegularExpressions.Regex.IsMatch(item.@ref??"",@"\A[a-f0-9]{32}\z"))continue;
+            int state=Array.IndexOf(states,item.state);
+            if(state<0 || (item.slot!=0 && (view.slots[item.slot-1]-'1'!=state||occupied.Contains(item.slot))) ||
+               !ids.Add(item.@ref))continue;
+            if(item.slot!=0)occupied.Add(item.slot);
+            result.Add(item);
+        }
+        // 旧服务与不完整回报都以灯位为准，不从之前的计划推测任务名或远端来源。
+        for(int i=0;i<24;i++){
+            int state=view.slots[i]-'1';
+            if(state<0||state>=states.Length||occupied.Contains(i+1))continue;
+            bool local=view.allocation=="active"&&i+1>=view.first&&i+1<view.first+view.count;
+            result.Add(new RingTask{@ref="slot-"+i,slot=i+1,state=states[state],local=local});
+        }
+        return result.OrderBy(t=>t.state=="waiting"?0:t.state=="working"?1:t.state=="done"?2:3)
+            .ThenBy(t=>t.slot==0?25:t.slot).ThenBy(t=>t.source).ThenBy(t=>t.@ref,StringComparer.Ordinal).ToList();
     }
 }
