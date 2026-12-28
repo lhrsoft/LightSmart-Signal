@@ -333,7 +333,7 @@ def button_guide(lid,front=R5):
     return lid.cut(cq.Workplane().newObject([bevel]))
 
 
-# Match the LightSmart curtain controller B cover, using the PCB as datum.
+# Match the LightSmart Net Lights controller B cover, using the PCB as datum.
 ENGRAVING = .8
 LABELS = (('LightSmart',4.0,0,5.0),('PAIR',3.8,BX-2,BY+10),('HOLD',3.2,BX-2,BY+14))
 

@@ -85,7 +85,7 @@ static inline uint32_t signal_intro_frame(signal_intro_t intro,uint64_t ms) {
     return signal_mix(rgb,wait?SIGNAL_NEEDS_SETUP_RGB:0,t-fade_at,SIGNAL_FADE_MS);
 }
 
-/* 复用窗帘灯的相位和取整方式。配网灯独立于用户自定义颜色、亮度和自动熄灭。 */
+/* 复用网灯的相位和取整方式。配网灯独立于用户自定义颜色、亮度和自动熄灭。 */
 static inline uint32_t signal_pair_frame(signal_phase_t phase,uint32_t ms) {
     if (phase==PAIR_JOINED) return signal_register_frame(ms);
     if (phase==PAIR_QUEUED || phase==PAIR_JOINING)

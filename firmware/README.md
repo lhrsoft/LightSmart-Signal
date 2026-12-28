@@ -34,4 +34,4 @@ For power commands, send only `rgb` with the usual request metadata. Use `0` to 
 
 Local responses include `rgb` (the selected sRGB color while on, zero while off), `effect`, the effective `ceiling` and `frameRGB` (the current LED output in 0xRRGGBB order). During a breathing cycle, `frameRGB` can reach zero while `on` stays true. The driver converts the color once after `user_light`. Do not pre-correct the RGB channels.
 
-See [the board list](../docs/README.md) and [initial flashing guide](../docs/setup.md). UART0 (115200 baud) is optional for diagnostics. The `info` command reports whether provisioning is active. Never flash a Signal image over a curtain controller.
+See [the board list](../docs/README.md) and [initial flashing guide](../docs/setup.md). UART0 (115200 baud) is optional for diagnostics. The `info` command reports whether provisioning is active. Never flash a Signal image over a Net Lights controller.

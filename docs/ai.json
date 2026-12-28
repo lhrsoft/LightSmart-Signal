@@ -5,7 +5,7 @@
   "firstSetup": {
     "model": "LS-SG01",
     "workflow": "Identify the user's setup first. For an existing light, skip flashing entirely and go directly to device selection. For a new board, handle the technical work and only ask the user for physical steps or necessary consent. An unattended status feed needs one authorized event source.",
-    "board": "Use a blank ESP32-S3, C3, C5 or C6 board with an addressable RGB LED and at least 4 MB flash. Confirm the exact board, chip and selected USB port. Never use these images on Ring 24, curtain controllers, bound lights or boards holding data.",
+    "board": "Use a blank ESP32-S3, C3, C5 or C6 board with an addressable RGB LED and at least 4 MB flash. Confirm the exact board, chip and selected USB port. Never use these images on Ring 24, Net Lights controllers, bound lights or boards holding data.",
     "flash": "Full images overwrite existing settings and partitions. Before any write, get explicit authorization for the identified blank board and confirm USB-only power with external power and LED strings disconnected. Use only the matching HTTPS archive below, no redirects. Verify its SHA-256, then the internal checksum. Follow the included README for esptool, write the merged image at 0x0 once and verify readback. Stop on ambiguity or error. Do not collect Wi-Fi credentials.",
     "firmware": {
       "ESP32-S3": {

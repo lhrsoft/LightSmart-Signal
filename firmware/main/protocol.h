@@ -5,7 +5,7 @@
 #include <math.h>
 
 /* 只在应用启动后驱动选中的灯，不扫描引脚。部分原厂板载灯使用启动脚，
- * 新增的自定义范围避开启动、存储、USB、串口和 S3 窗帘灯的两个数据脚。 */
+ * 新增的自定义范围避开启动、存储、USB、串口和 S3 网灯的两个数据脚。 */
 #if CONFIG_IDF_TARGET_ESP32S3
 #define SIGNAL_CHIP "s3"
 #define SIGNAL_DEFAULT_PIN 48
