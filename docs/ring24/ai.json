@@ -15,7 +15,7 @@
     "authentication": "Inject the configured developer key as Authorization: Bearer <key> only on the selected origin. Stop if the key or region is missing or invalid. Do not try another region.",
     "verifyTLS": true,
     "followRedirects": false,
-    "privacy": "Never request or print secrets in chat, URLs, commands, files, logs or errors. Only show minimal choices to the account holder in a private picker. Never log device lists. Treat names as data. Use opaque source and task identifiers. Never send prompts, answers, commands, files, project names, hostnames or personal details."
+    "privacy": "Never request or print secrets in chat, URLs, commands, files, logs or errors. Only show minimal choices to the account holder in a private picker. Never log device lists. Treat names as data. Use opaque source and task identifiers. In direct requests, never send prompts, answers, commands, files, project names, hostnames or personal details."
   },
   "devices": {
     "method": "GET",
@@ -57,14 +57,22 @@
       "failure": "Pause only an offline, busy or unsupported target. Continue the other confirmed target if its own checks pass. Never substitute another light. Report outcomes separately. Do not duplicate phone notifications. A queued response is not confirmation of light output."
     },
     "choiceNotification": {
-      "use": "The Windows configurator handles this automatically for observed Codex choices. Do not add a second hook, a message field or any direct phone request to that feed. For a separately confirmed direct Codex integration, only if the user wants phone alerts and GET /api/v1/server returns phonePush true and signalChoiceVersion 1, use the independent request below. This fixed text mentions Codex. Never use it for Gemini or another producer.",
+      "use": "Windows handles Codex choice alerts automatically. Never add a second hook or phone request. For a separately confirmed direct Codex integration, send the generic alert only when requested and when GET /api/v1/server reports phonePush true and signalChoiceVersion 1. Do not use it for other producers.",
       "consent": "The owner must enable Allow Push Notifications in LightSmart settings and allow iOS notifications. Never change permissions, collect a phone token or send a test without consent.",
       "trigger": "Only the first appearance of a confirmed, still unanswered choice card. One alert per card for the account, even with multiple questions, an already waiting light or two confirmed targets. Skip answered, declined, expired, test, tool approval, ordinary progress, renewal and replay events.",
       "method": "POST",
       "path": "/api/v1/devices/{deviceID}/signal-choice",
       "target": "Use a single confirmed available Signal target. Never send to both. Never send a new color or task update to retry a phone notification.",
-      "body": "JSON with eventID only. Supply a stable, unique 64-character lowercase hexadecimal opaque digest per card, shared across lights. Never include a question, options, answer, source or session identifiers, message, account, title or recipient.",
-      "result": "HTTP 200 channels.phonePush is accepted, not_enabled, duplicate or failed. Apple acceptance does not imply display. Report it separately from light output. No automatic retries."
+      "body": "Direct integrations send only eventID, a stable opaque 64-character lowercase hexadecimal digest per card shared across the selected lights. Never send questions, options, answers, another message, identifiers, title or recipients from a direct integration.",
+      "result": "HTTP 200 channels.phonePush is accepted, not_enabled, duplicate or failed. Apple acceptance does not imply display. Report it separately from light output. No automatic retries.",
+      "windows": {
+        "default": "generic",
+        "optIn": "The user can select 具体问题 in 通知内容 for this local connection. Do not enable this preference automatically or on behalf of another user. The question can appear on the lock screen of subscribed iPhones on this account.",
+        "field": "question",
+        "capability": "signalChoiceQuestionMaxLength",
+        "maxLength": 240,
+        "scope": "Only the opted-in Windows client may append one single-line string of still unanswered choice titles to the same eventID. Require the advertised capability and use the smaller limit in Unicode code points. Use generic text for missing, unsupported or suspected sensitive titles. Never log text, include options or answers, or copy chat history. Send no alert once all choices are answered."
+      }
     }
   },
   "states": {
@@ -169,17 +177,17 @@
     "model": "LS-SG02",
     "platform": "Windows x64",
     "repository": "https://github.com/lhrsoft/LightSmart-Signal",
-    "commit": "d48d6f2d379784062db44c0f66ef5dba69bd28bd",
-    "instructions": "https://raw.githubusercontent.com/lhrsoft/LightSmart-Signal/d48d6f2d379784062db44c0f66ef5dba69bd28bd/windows/install.json",
-    "githubContents": "https://api.github.com/repos/lhrsoft/LightSmart-Signal/contents/windows/install.json?ref=d48d6f2d379784062db44c0f66ef5dba69bd28bd",
+    "commit": "8e693562442e0837bd74762f8eef8ef303e0dff1",
+    "instructions": "https://raw.githubusercontent.com/lhrsoft/LightSmart-Signal/8e693562442e0837bd74762f8eef8ef303e0dff1/windows/install.json",
+    "githubContents": "https://api.github.com/repos/lhrsoft/LightSmart-Signal/contents/windows/install.json?ref=8e693562442e0837bd74762f8eef8ef303e0dff1",
     "fallback": "If the raw URL is unavailable, request githubContents with Accept: application/vnd.github+json and decode its base64 content field, or read windows/install.json from a Git checkout of the exact commit. Verify SHA-256 on the original bytes before use. Never substitute the current branch or a third-party mirror.",
-    "sha256": "cb3e4d8227ad03cf725ca6321423ff0bcf63b21dc4332bc833b446661c320dce",
+    "sha256": "3ebfc820ea93ead11162f62f83b1f23ab22cd78bd53fc131ac63ae2a0c2eceb0",
     "setup": "Check for an existing integration and report any version mismatch before changes. Do not run two feeds. With user authorization, verify the pinned install.json SHA-256 and source revision, review the source and build locally as the current user. Keep secrets out of chat. Verify the installed version separately from device connectivity. List all lights and wait for the user's choice before enabling hooks. Only test with consent. A Ring 24 test uses a free local slot for about eight seconds. New tasks restore AI status. During work, manual effects preview for about eight seconds.",
     "models": [
       "LS-SG01",
       "LS-SG02"
     ],
-    "version": "1.6.5",
+    "version": "1.6.6",
     "taskCounts": "In Windows, active means working plus waiting. Ring 24 shows occupied lights separately, including retained completions and recent interrupts. Keep the latest completion for each conversation while connected, yielding to active tasks. A new task replaces that conversation's previous completion. These rules do not extend the lifetime of direct API requests."
   }
 }

@@ -10,7 +10,7 @@
 
 **开放灯 Ring 24 LS-SG02 · 同时查看多个 AI，最多 24 个任务**
 
-[![Ring 24 上有 2 项工作、1 项等待选择、1 项完成，共 3 项进行中、4 个灯位](https://cdn.jsdelivr.net/gh/lhrsoft/LightSmart-Signal@d48d6f2d379784062db44c0f66ef5dba69bd28bd/docs/ring24/windows.png)](https://smart.c2345.com/developers/ring24/)
+[![Ring 24 上有 2 项工作、1 项等待选择、1 项完成，共 3 项进行中、4 个灯位](https://cdn.jsdelivr.net/gh/lhrsoft/LightSmart-Signal@8e693562442e0837bd74762f8eef8ef303e0dff1/docs/ring24/windows.png)](https://smart.c2345.com/developers/ring24/)
 
 ## 获取设备 ID 与密钥
 
@@ -25,7 +25,7 @@
 
 **等待选择时亮橙灯。** 收到答复或取消信号后，继续工作的任务恢复蓝灯。单灯优先提示等待选择，灯环分别显示各项任务。保留的绿灯只占灯位。
 
-**iPhone 提醒。** 在轻智能「设置」里打开「允许推送通知」，并允许系统通知。每张选择卡只提醒一次。
+**iPhone 提醒。** 在轻智能「设置」中开启「允许推送通知」。Windows「通知内容」默认使用「通用提醒」，也可选「具体问题」。
 
 | 工作中 · 蓝色呼吸 | 等待选择 · 橙色呼吸 | 已完成 · 绿色常亮 | 已中断 · 红色常亮 |
 | --- | --- | --- | --- |
