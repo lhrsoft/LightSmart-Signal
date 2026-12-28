@@ -143,7 +143,8 @@ class ChoiceNotificationTests(unittest.TestCase):
         with closing(sqlite3.connect(self.base/'notices.sqlite')) as db:
             return db.execute('SELECT result FROM notices WHERE card=?', (command[-1],)).fetchone()[0]
 
-    def test_two_lights_two_questions_one_notice(self):
+    def test_explicit_generic_two_lights_two_questions_one_notice(self):
+        self.preview('generic')
         self.assertIs(configurator.run('status', {})['questionPreview'], False)
         self.ask()
         self.ask()
@@ -160,7 +161,8 @@ class ChoiceNotificationTests(unittest.TestCase):
         self.assertNotIn(b'private-', (self.base/'notices.sqlite').read_bytes())
 
     def test_questions_share_one_notice_without_argv_options_or_storage(self):
-        self.preview()
+        self.assertIs(configurator.run('status', {})['questionPreview'], True)
+        self.assertFalse((self.base/'choice-preview.json').exists())
         titles = ['private-first 要继续吗？', 'private-second 选择哪个颜色？']
         self.choices(*titles)
         self.choices(*titles)
@@ -209,6 +211,7 @@ class ChoiceNotificationTests(unittest.TestCase):
         self.assertEqual(self.requests[0][1], {'eventID':self.child.call_args.args[0][-1]})
 
     def test_stale_window_and_invalid_setting_cannot_enable_preview(self):
+        self.preview('generic')
         values = dict(region=self.cfg[0], deviceId=self.cfg[2], singleId=self.cfg[4],
                       state='question', previewRevision=str(self.vault))
         for altered in (dict(region='us'), dict(singleId=''), dict(deviceId=self.cfg[4]),
@@ -252,15 +255,41 @@ class ChoiceNotificationTests(unittest.TestCase):
         self.preview()
         self.choices('private-vault')
         self.vault += 1
-        self.assertIs(configurator.run('status', {})['questionPreview'], False)
+        self.assertIs(configurator.run('status', {})['questionPreview'], True)
         self.assertEqual(self.run_worker(), 'cancelled')
         self.assertFalse(self.requests)
+        self.assertFalse(self.server_reads)
+
+    def test_default_for_new_connection_and_generic_for_saved_connection(self):
+        self.preview('generic')
+        self.assertFalse(device.question_preview(self.vault))
+        self.vault += 1
+        self.assertTrue(configurator.run('status', {})['questionPreview'])
+        device.remember_choice(self.cfg, self.roster)
+        self.choices('是否继续？')
+        self.assertEqual(self.run_worker(), 'accepted')
+        self.assertEqual(self.requests[0][1]['question'], '是否继续？')
+
+    def test_invalid_preference_never_defaults_to_text(self):
+        path = self.base/'choice-preview.json'
+        for value in (None, {}, {'revision':'invalid','mode':'question'},
+                      {'revision':'12','mode':'other'}, {'revision':'0','mode':'question'}):
+            path.write_text(json.dumps(value), encoding='ascii')
+            self.assertFalse(device.question_preview(self.vault))
+        path.unlink()
+        self.assertTrue(device.question_preview(self.vault))
+        for revision in (0, -1, None, True, '12'):
+            self.assertFalse(device.question_preview(revision))
+
+    def test_default_missing_title_uses_generic(self):
+        self.ask(tool_input={'questions':[{'options':['private-option']}]})
+        self.assertEqual(self.run_worker(), 'accepted')
+        self.assertEqual(list(self.requests[0][1]), ['eventID'])
         self.assertFalse(self.server_reads)
 
     def test_preview_on_single_light_is_single_line_and_limited_by_code_points(self):
         self.cfg = self.single
         device.remember_choice(self.cfg, self.roster)
-        self.preview()
         self.choices('private-start\r\n'+'灯💡'*160+'private-end')
         self.assertEqual(self.run_worker(), 'accepted')
         self.assertEqual(self.requests[0][0], 'devices/'+self.single[2]+'/signal-choice')
@@ -457,6 +486,7 @@ class ChoiceNotificationTests(unittest.TestCase):
         self.answer = 'not_enabled'
         self.ask()
         self.assertEqual(self.run_worker(), 'not_enabled')
+        self.assertIn('question', self.requests[0][1])
         self.single_send.assert_not_called()
         self.ring_send.assert_called_once()
         self.assertEqual(len(self.requests), 1)

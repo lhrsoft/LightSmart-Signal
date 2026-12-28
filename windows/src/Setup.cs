@@ -22,7 +22,7 @@ using System.Runtime.InteropServices;
 
 [assembly:AssemblyTitle("轻智能 · Codex 状态灯")]
 [assembly:AssemblyProduct("轻智能")]
-[assembly:AssemblyVersion("1.6.6.0")]
+[assembly:AssemblyVersion("1.6.7.0")]
 
 partial class LiveState {
     public string phase {get;set;}
@@ -127,7 +127,7 @@ partial class Setup {
         }
         stored=r.stored;
         previewRevision=r.previewRevision??"";
-        questionPreview=r.questionPreview;
+        UpdateNotice(r.questionPreview);
         lastRegion=r.region=="us"?"us":"cn";savedId=r.savedId??"";
         mask=Regex.IsMatch(r.maskedKey??"", @"\Als_key_[\w-]{3}\*{8}[\w-]{4}\z")?r.maskedKey:"";
         Text("GuideKey").Text=mask;
@@ -512,6 +512,10 @@ partial class Setup {
             case "Error":primary.Content="重试";break;
         }
     }
+    void UpdateNotice(bool showQuestion){
+        questionPreview=showQuestion;
+        Btn("SeeNotifications").Content="通知内容 · "+(questionPreview?"具体问题":"通用提醒")+" ›";
+    }
     void NoticeChanged(){
         if(page!="Notifications"||busy)return;
         bool available=stored && !String.IsNullOrEmpty(previewRevision);
@@ -536,7 +540,7 @@ partial class Setup {
         NoticeChanged();
         if(response.result=="ok" && response.questionPreview==requested &&
            response.previewRevision==revision && revision==previewRevision){
-            questionPreview=requested;
+            UpdateNotice(requested);
             primary.IsEnabled=false;
             primary.Content="已保存";
             Tell(requested?"已选择显示具体问题。":"已选择通用提醒。",Green);

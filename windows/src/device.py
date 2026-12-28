@@ -228,14 +228,20 @@ QUESTION_LIMIT = 240
 
 
 def question_preview(vault):
-    # 单独授权当前 Windows 凭据。旧版未设置、文件损坏或换号换灯都只发通用提醒。
+    # 新连接默认显示题干。已保存的选择只属于原连接，读取异常时保护隐私。
     if type(vault) is not int or vault <= 0:
         return False
     try:
-        return json.loads((STATE/'choice-preview.json').read_bytes()) == {
-            'revision':str(vault), 'mode':'question'}
+        saved = json.loads((STATE/'choice-preview.json').read_bytes())
+    except FileNotFoundError:
+        return True
     except (OSError, ValueError, RecursionError):
         return False
+    if (not isinstance(saved, dict) or set(saved) != {'revision','mode'}
+            or not isinstance(saved['revision'], str) or not re.fullmatch(r'[1-9][0-9]{0,19}',saved['revision'])
+            or saved['mode'] not in ('generic','question')):
+        return False
+    return saved['revision'] != str(vault) or saved['mode'] == 'question'
 
 
 def choice_limit(region):

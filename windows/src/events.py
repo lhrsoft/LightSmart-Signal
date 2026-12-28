@@ -58,7 +58,7 @@ def choice_positions(event):
                  and any(isinstance(opt, str) and opt.strip() for opt in q["options"]))
 
 
-# 只在用户主动选择「具体问题」时处理题干。明显含有凭据的卡片仍发通用文案。
+# 仅在「具体问题」模式下提取待答题干。明显含有凭据的卡片仍发通用文案。
 _PRIVATE = re.compile(
     r"ls_(?:owner|key|signal)_|sg-[a-f0-9]{32}|(?:ghp_|github_pat_|sk-)[a-z0-9_-]{12,}|"
     r"-----BEGIN |Bearer\s+\S+|https?://[^/\s]+:[^/\s]+@|"

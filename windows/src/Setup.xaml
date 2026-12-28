@@ -317,18 +317,18 @@
    <StackPanel x:Name="Notifications" Visibility="Collapsed">
     <TextBlock Style="{StaticResource Title}" Text="iPhone 通知内容"/>
     <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,15" Text="本机 Codex 等你选择时，通知将显示以下内容。"/>
-    <RadioButton x:Name="GenericNotice" GroupName="NotificationContent" Style="{StaticResource NotificationOption}"
-                 AutomationProperties.Name="通用提醒" AutomationProperties.HelpText="Codex 正在等待你的选择，请回到电脑查看。">
-     <StackPanel>
-      <TextBlock Text="通用提醒" Style="{StaticResource Label}"/>
-      <TextBlock Text="Codex 正在等待你的选择，请回到电脑查看。" Style="{StaticResource Sub}" Margin="0,4,0,0"/>
-     </StackPanel>
-    </RadioButton>
-    <RadioButton x:Name="QuestionNotice" GroupName="NotificationContent" Style="{StaticResource NotificationOption}" Margin="0,10,0,0"
+    <RadioButton x:Name="QuestionNotice" GroupName="NotificationContent" Style="{StaticResource NotificationOption}"
                  AutomationProperties.Name="具体问题" AutomationProperties.HelpText="问题会经轻智能和 Apple 发送到同一账号已订阅的 iPhone，可能显示在锁屏上。">
      <StackPanel>
       <TextBlock Text="具体问题" Style="{StaticResource Label}"/>
       <TextBlock Text="例如「要把新版本安装到测试手机吗？」" Style="{StaticResource Sub}" Margin="0,4,0,0"/>
+     </StackPanel>
+    </RadioButton>
+    <RadioButton x:Name="GenericNotice" GroupName="NotificationContent" Style="{StaticResource NotificationOption}" Margin="0,10,0,0"
+                 AutomationProperties.Name="通用提醒" AutomationProperties.HelpText="Codex 正在等待你的选择，请回到电脑查看。">
+     <StackPanel>
+      <TextBlock Text="通用提醒" Style="{StaticResource Label}"/>
+      <TextBlock Text="Codex 正在等待你的选择，请回到电脑查看。" Style="{StaticResource Sub}" Margin="0,4,0,0"/>
      </StackPanel>
     </RadioButton>
     <TextBlock x:Name="NoticePrivacy" Style="{StaticResource Sub}" Margin="0,14,0,0" LineHeight="20"
