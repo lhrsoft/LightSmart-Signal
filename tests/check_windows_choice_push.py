@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 SRC = Path(__file__).resolve().parents[1] / 'windows' / 'src'
 sys.path.insert(0, str(SRC))
+import configurator
 import device
 import resume
 import ring_client as ring
@@ -32,6 +33,8 @@ class ChoiceNotificationTests(unittest.TestCase):
         self.vault = 12
         self.requests = []
         self.answer = 'accepted'
+        self.server_reads = []
+        self.capabilities = dict(phonePush=True, signalChoiceVersion=1, signalChoiceQuestionMaxLength=240)
 
         def read(meta=None, *, allow_ring=False):
             if meta is not None:
@@ -39,11 +42,16 @@ class ChoiceNotificationTests(unittest.TestCase):
             return self.cfg if allow_ring else device.single_config(self.cfg)
 
         def api(region, key, path, body=None, **kwargs):
+            if path == 'server':
+                self.server_reads.append((region, key, body))
+                return self.capabilities.copy()
             self.requests.append((path, body))
             return {'channels': {'phonePush': self.answer}}
 
         self.child = self.mock(subprocess, 'Popen')
         self.mock(device, 'STATE', self.base)
+        self.mock(configurator, 'RECEIPT', self.base / 'setup.json')
+        self.mock(configurator, 'written', lambda: self.vault)
         self.mock(device, 'load', read)
         self.mock(device, 'api', api)
         self.mock(device, 'HTTPSConnection', None)
@@ -79,6 +87,18 @@ class ChoiceNotificationTests(unittest.TestCase):
                      tool_input={'questions': [{'title':'private-question','options':['private-option']}] * 2})
         self.route(self.cfg, dict(event, **changes))
 
+    def preview(self, state='question'):
+        cfg = self.cfg
+        values = dict(region=cfg[0], deviceId=cfg[2], singleId=cfg[4] if len(cfg)==5 else '',
+                      state=state, previewRevision=str(self.vault))
+        result = configurator.run('preview_mode', values)
+        self.assertEqual(result['result'], 'ok')
+        self.assertIs(result['questionPreview'], state=='question')
+        self.assertIs(configurator.run('status', {})['questionPreview'], state=='question')
+
+    def choices(self, *titles, call='first'):
+        self.ask(call, tool_input={'questions':[{'title':t, 'options':['private-option']} for t in titles]})
+
     @staticmethod
     def block(call='first', positions=(0, 1)):
         items = [{'questionItemId':json.dumps(['request_user_input_async',call,i])} for i in positions]
@@ -106,15 +126,25 @@ class ChoiceNotificationTests(unittest.TestCase):
             self.assertEqual(self.single_send.call_args.args[1], expected)
 
     def run_worker(self, i=-1):
-        command = self.child.call_args_list[i].args[0]
+        spawn = self.child.call_args_list[i]
+        command = spawn.args[0]
         self.assertEqual(command[-2], '--choice')
         self.assertRegex(command[-1], '^[0-9a-f]{64}$')
         self.assertNotIn(self.single[1], str(command))
-        self.deliver(command[-1])
+        self.assertNotIn('private-', str(spawn))
+        pipe = self.child.return_value.stdin
+        payload = b''
+        if spawn.kwargs.get('stdin') == subprocess.PIPE and pipe.write.called:
+            payload = pipe.write.call_args.args[0]
+            self.assertIsInstance(payload, bytes)
+            self.assertNotIn(b'private-option', payload)
+            self.assertNotIn(self.single[1].encode(), payload)
+        self.deliver(command[-1], payload)
         with closing(sqlite3.connect(self.base/'notices.sqlite')) as db:
             return db.execute('SELECT result FROM notices WHERE card=?', (command[-1],)).fetchone()[0]
 
     def test_two_lights_two_questions_one_notice(self):
+        self.assertIs(configurator.run('status', {})['questionPreview'], False)
         self.ask()
         self.ask()
         self.assertEqual(self.child.call_count, 1)
@@ -123,9 +153,158 @@ class ChoiceNotificationTests(unittest.TestCase):
         self.assertEqual(len(self.requests), 1)
         self.assertEqual(self.requests[0][0], 'devices/'+self.ring[2]+'/signal-choice')
         self.assertEqual(list(self.requests[0][1]), ['eventID'])
+        self.assertFalse(self.server_reads)
+        self.assertNotIn('private-', str(self.child.return_value.stdin.write.call_args))
         self.assertTrue(self.single_send.called and self.ring_send.called)
         self.assertNotIn('private-', str(self.requests))
         self.assertNotIn(b'private-', (self.base/'notices.sqlite').read_bytes())
+
+    def test_questions_share_one_notice_without_argv_options_or_storage(self):
+        self.preview()
+        titles = ['private-first 要继续吗？', 'private-second 选择哪个颜色？']
+        self.choices(*titles)
+        self.choices(*titles)
+        self.child.assert_called_once()
+        self.assertEqual(self.child.call_args.kwargs['stdin'], subprocess.PIPE)
+        self.child.return_value.stdin.write.assert_called_once()
+        self.child.return_value.stdin.close.assert_called_once()
+        self.assertEqual(self.run_worker(), 'accepted')
+        self.run_worker()
+        self.assertEqual(self.server_reads, [('cn', None, None)])
+        self.assertEqual(len(self.requests), 1)
+        path, body = self.requests[0]
+        self.assertEqual(path, 'devices/'+self.ring[2]+'/signal-choice')
+        self.assertEqual(set(body), {'eventID','question'})
+        self.assertEqual(body['eventID'], self.child.call_args.args[0][-1])
+        for title in titles:
+            self.assertEqual(body['question'].count(title), 1)
+        self.assertNotIn('private-option', body['question'])
+        self.assertEqual(len(body['question'].splitlines()), 1)
+        for file in self.base.rglob('*'):
+            if file.is_file():
+                data = file.read_bytes()
+                self.assertNotIn(b'private-', data, file.name)
+                self.assertNotIn(self.single[1].encode(), data, file.name)
+
+    def test_partial_answer_skips_original_index_and_free_text(self):
+        self.preview()
+        self.ask(tool_input=json.dumps({'questions':[
+            {'title':'private-free'},
+            {'title':'private-first', 'options':['private-option']},
+            {'title':'private-second 选哪款？', 'options':['private-option']},
+        ]}))
+        self.submit(self.block(positions=(1,)))
+        self.assertEqual(self.run_worker(), 'accepted')
+        self.assertEqual(self.requests[0][1]['question'], 'private-second 选哪款？')
+        self.assertNotIn(b'private-free', self.child.return_value.stdin.write.call_args.args[0])
+        self.assert_lights(1, 'waiting')
+
+    def test_old_service_gets_only_an_event_id(self):
+        self.preview()
+        del self.capabilities['signalChoiceQuestionMaxLength']
+        self.choices('private-title')
+        self.assertEqual(self.run_worker(), 'accepted')
+        self.assertEqual(self.server_reads, [('cn', None, None)])
+        self.assertEqual(len(self.requests), 1)
+        self.assertEqual(self.requests[0][1], {'eventID':self.child.call_args.args[0][-1]})
+
+    def test_stale_window_and_invalid_setting_cannot_enable_preview(self):
+        values = dict(region=self.cfg[0], deviceId=self.cfg[2], singleId=self.cfg[4],
+                      state='question', previewRevision=str(self.vault))
+        for altered in (dict(region='us'), dict(singleId=''), dict(deviceId=self.cfg[4]),
+                        dict(state='yes'), dict(previewRevision=str(self.vault-1))):
+            result = configurator.run('preview_mode', dict(values, **altered))
+            self.assertNotEqual(result['result'], 'ok')
+            self.assertIs(configurator.run('status', {})['questionPreview'], False)
+        self.preview()
+        (self.base/'choice-preview.json').write_bytes(b'{"mode":"question",')
+        self.assertIs(configurator.run('status', {})['questionPreview'], False)
+        self.assertFalse(self.server_reads or self.requests)
+        self.single_send.assert_not_called()
+        self.ring_send.assert_not_called()
+        self.choices('private-choice')
+        self.assertEqual(self.run_worker(), 'accepted')
+        self.assertEqual(list(self.requests[0][1]), ['eventID'])
+        self.assertFalse(self.server_reads)
+
+    def test_answer_while_reading_server_capabilities_cancels_notification(self):
+        self.preview()
+        self.choices('private-choice')
+        def read(*args, **kwargs):
+            self.reply()
+            return self.capabilities.copy()
+        with patch.object(device, 'api', side_effect=read) as service:
+            self.assertEqual(self.run_worker(), 'cancelled')
+            service.assert_called_once()
+            self.assertEqual(service.call_args.args, ('cn', None, 'server'))
+        self.assert_lights(0, 'working')
+
+    def test_revoke_preview_while_notification_is_queued(self):
+        self.preview()
+        self.choices('private-queued')
+        self.preview('generic')
+        self.run_worker()
+        for _, body in self.requests:
+            self.assertEqual(set(body), {'eventID'})
+        self.assertNotIn('private-queued', str(self.requests))
+
+    def test_preview_bound_to_saved_credentials(self):
+        self.preview()
+        self.choices('private-vault')
+        self.vault += 1
+        self.assertIs(configurator.run('status', {})['questionPreview'], False)
+        self.assertEqual(self.run_worker(), 'cancelled')
+        self.assertFalse(self.requests)
+        self.assertFalse(self.server_reads)
+
+    def test_preview_on_single_light_is_single_line_and_limited_by_code_points(self):
+        self.cfg = self.single
+        device.remember_choice(self.cfg, self.roster)
+        self.preview()
+        self.choices('private-start\r\n'+'灯💡'*160+'private-end')
+        self.assertEqual(self.run_worker(), 'accepted')
+        self.assertEqual(self.requests[0][0], 'devices/'+self.single[2]+'/signal-choice')
+        text = self.requests[0][1]['question']
+        self.assertIn('private-start', text)
+        self.assertIn('灯💡', text)
+        self.assertNotIn('private-end', text)
+        self.assertLessEqual(len(text), 240)
+        self.assertEqual(len(text.splitlines()), 1)
+
+    def test_preview_does_not_expose_key_in_question(self):
+        self.preview()
+        self.choices('可以使用 '+self.single[1]+' 吗？')
+        self.run_worker()
+        self.assertNotIn(self.single[1], str(self.requests))
+        self.assertNotIn(self.single[1].encode(), (self.base/'notices.sqlite').read_bytes())
+
+    def test_private_values_never_enter_pipe(self):
+        self.preview()
+        for n, text in enumerate(('请确认验证码 123456 是否正确？', '请使用Bearer example 继续吗？',
+                                  '临时密码 abc123 可以用吗？', '验证码１２３４是什么？', '密钥：fake-key')):
+            self.choices(text, call='private'+str(n))
+            self.assertEqual(self.run_worker(), 'accepted')
+            self.assertEqual(list(self.requests[-1][1]), ['eventID'])
+        self.child.return_value.stdin.write.assert_not_called()
+        self.assertFalse(self.server_reads)
+
+    def test_notification_queued_before_light_network_io(self):
+        sent = []
+        def observe(*args, **kwargs):
+            sent.append(self.child.call_count)
+            return 'queued'
+        self.single_send.side_effect = self.ring_send.side_effect = observe
+        self.preview()
+        self.ask(tool_input={'questions':[{'question':'是否更新？','options':['private-option']}]})
+        self.assertEqual(sent, [1, 1])
+        self.assertEqual(self.run_worker(), 'accepted')
+        self.assertEqual(self.requests[0][1]['question'], '是否更新？')
+        self.reply()
+        self.cfg = self.single
+        device.remember_choice(self.cfg, self.roster)
+        self.ask('single', session_id='another', turn_id='single')
+        self.assertEqual(self.child.call_count, 2)
+        self.assertEqual(sent[-1], 2)
 
     def test_unrelated_or_unaccepted(self):
         self.ask(tool_name='other')

@@ -22,7 +22,7 @@ using System.Runtime.InteropServices;
 
 [assembly:AssemblyTitle("轻智能 · Codex 状态灯")]
 [assembly:AssemblyProduct("轻智能")]
-[assembly:AssemblyVersion("1.6.5.0")]
+[assembly:AssemblyVersion("1.6.6.0")]
 
 partial class LiveState {
     public string phase {get;set;}
@@ -48,6 +48,8 @@ class SignalChoice {
 }
 
 class ConfigResult {
+    public bool questionPreview {get;set;}
+    public string previewRevision {get;set;}
     public int trialSlot {get;set;}
     public int trialMs {get;set;}
     public bool reported {get;set;}
@@ -76,7 +78,8 @@ partial class Setup {
     Window window;
     PasswordBox key;
     Button primary;
-    bool busy, stored, checking;
+    bool busy, stored, checking, questionPreview;
+    string previewRevision="";
     string roster="";
     int generation, subscription;
     bool closed;
@@ -123,6 +126,8 @@ partial class Setup {
             Feedback("");
         }
         stored=r.stored;
+        previewRevision=r.previewRevision??"";
+        questionPreview=r.questionPreview;
         lastRegion=r.region=="us"?"us":"cn";savedId=r.savedId??"";
         mask=Regex.IsMatch(r.maskedKey??"", @"\Als_key_[\w-]{3}\*{8}[\w-]{4}\z")?r.maskedKey:"";
         Text("GuideKey").Text=mask;
@@ -312,6 +317,9 @@ partial class Setup {
         };
         Btn("Back").Click+=delegate{Back();};
         Btn("SeeEvents").Click+=delegate{Go("Details");};
+        Btn("SeeNotifications").Click+=delegate{Go("Notifications");};
+        R("GenericNotice").Checked+=delegate{NoticeChanged();};
+        R("QuestionNotice").Checked+=delegate{NoticeChanged();};
         Btn("CopyRequest").Click+=delegate{
             try{
                 Clipboard.SetText(@"请读取 %LOCALAPPDATA%\LightSmart\Signal\app\instructions.json，为我连接本机 Codex 和开放灯。让我勾选一盏灯或各一盏开放灯 01 和 Ring 24，确认前不要推送。只追加缺失的联动，不改已有设置，不读取密钥，信任操作由我完成。");
@@ -324,6 +332,7 @@ partial class Setup {
             if(busy)return;
             switch(page){
                 case "Details":Go("Guide");Check();break;
+                case "Notifications":SaveNotice();break;
                 case "Form":SaveConnection();break;
                 case "Error":Start();break;
             }
@@ -462,7 +471,7 @@ partial class Setup {
         ++subscription;
         page=next;
         ++lookup;
-        foreach(var p in new[]{"Form","Guide","Details","Error"})Show(p,p==next);
+        foreach(var p in new[]{"Form","Guide","Details","Notifications","Error"})Show(p,p==next);
         bool home=next=="Guide";
         primary.IsEnabled=!busy;
         primary.IsDefault=!home;
@@ -472,7 +481,7 @@ partial class Setup {
         Show("Note",!home && next!="Details");
         Show("Receipt",home);
         Show("Actions",!home);
-        Show("Back",next=="Form"&&stored);
+        Show("Back",next=="Notifications"||next=="Form"&&stored);
         ProductMode(isRing);
         Show("Diffuser",!isRing && home && lit>=0);
         if(home){
@@ -496,7 +505,48 @@ partial class Setup {
                 primary.Content="返回";
                 EventDetails();
                 break;
+            case "Notifications":
+                R(questionPreview?"QuestionNotice":"GenericNotice").IsChecked=true;
+                NoticeChanged();
+                break;
             case "Error":primary.Content="重试";break;
+        }
+    }
+    void NoticeChanged(){
+        if(page!="Notifications"||busy)return;
+        bool available=stored && !String.IsNullOrEmpty(previewRevision);
+        Find<StackPanel>("Notifications").IsEnabled=available;
+        primary.IsEnabled=available && (R("QuestionNotice").IsChecked==true)!=questionPreview;
+        primary.Content="保存";
+        Tell(available?"":"请返回并重新读取连接设置。",Error);
+    }
+    async void SaveNotice(){
+        if(busy||page!="Notifications"||!primary.IsEnabled||!stored||previewRevision=="")return;
+        bool requested=R("QuestionNotice").IsChecked==true;
+        if(requested==questionPreview)return;
+        string region=lastRegion,id=savedId,other=singleId,revision=previewRevision;
+        Busy(true,"正在保存…");Tell("");
+        ConfigResult response=await Task.Run(()=>Call("preview_mode","",region,true,id,
+            requested?"question":"generic","",false,other,revision));
+        if(closed||page!="Notifications")return;
+        Busy(false,"");
+        NoticeResult(response,requested,revision);
+    }
+    void NoticeResult(ConfigResult response,bool requested,string revision){
+        NoticeChanged();
+        if(response.result=="ok" && response.questionPreview==requested &&
+           response.previewRevision==revision && revision==previewRevision){
+            questionPreview=requested;
+            primary.IsEnabled=false;
+            primary.Content="已保存";
+            Tell(requested?"已选择显示具体问题。":"已选择通用提醒。",Green);
+        }else if(response.result=="wrong_device"||response.result=="missing"||
+                 revision!=previewRevision||response.result=="ok"){
+            primary.IsEnabled=false;
+            Find<StackPanel>("Notifications").IsEnabled=false;
+            Tell("连接设置已更改，请返回后重新选择。",Error);
+        }else{
+            Tell("通知内容未保存，请重试。",Error);
         }
     }
     void EventDetails(){
@@ -557,7 +607,7 @@ partial class Setup {
     }
     void Busy(bool value,string activity){
         busy=value;
-        foreach(var b in new[]{"Form","Guide","Legend","Primary","Back"})Find<UIElement>(b).IsEnabled=!value;
+        foreach(var b in new[]{"Form","Guide","Legend","Primary","Back","Notifications"})Find<UIElement>(b).IsEnabled=!value;
         if(value && page!="Guide") primary.Content=activity;
     }
     static string Explain(string result){
@@ -593,7 +643,7 @@ partial class Setup {
             RedirectStandardInput=true, RedirectStandardOutput=true, RedirectStandardError=true
         };
     }
-    ConfigResult Call(string op,string val,string region,bool useSaved=false,string deviceId="",string state="",string selection="",bool ring=false,string selectedSingle=""){
+    ConfigResult Call(string op,string val,string region,bool useSaved=false,string deviceId="",string state="",string selection="",bool ring=false,string selectedSingle="",string revision=""){
         if(preview) return new ConfigResult{result="service",trusted=-1,enabled=-1};
         var json=new JavaScriptSerializer();
         try{
@@ -601,7 +651,10 @@ partial class Setup {
             using(var proc=Process.Start(info)){
                 Task<string> output=proc.StandardOutput.ReadToEndAsync();
                 proc.StandardError.ReadToEndAsync();
-                proc.StandardInput.WriteLine(json.Serialize(new {region=region,key=val,useSaved=useSaved,deviceId=deviceId,selection=selection,ring=ring,singleId=op=="save"?selectedSingle:singleId,notify=op=="test",state=state}));
+                if(op=="preview_mode")
+                    proc.StandardInput.WriteLine(json.Serialize(new {region,deviceId,singleId=selectedSingle,state,previewRevision=revision}));
+                else
+                    proc.StandardInput.WriteLine(json.Serialize(new {region=region,key=val,useSaved=useSaved,deviceId=deviceId,selection=selection,ring=ring,singleId=op=="save"?selectedSingle:singleId,notify=op=="test",state=state}));
                 proc.StandardInput.Close();
                 if(!proc.WaitForExit(op=="trust"?33000:53000)){
                     try{proc.Kill();}catch{}
@@ -725,9 +778,9 @@ partial class Setup {
         window.Activated+=delegate{
             if(!busy && page=="Guide" && ((DateTime.UtcNow-checkedAt).TotalSeconds>4 || Btn("RefreshTrust").Visibility==Visibility.Visible))Check();
         };
-        window.Closing+=(s,e)=>{if(busy && (page=="Guide"||page=="Form"))e.Cancel=true;};
+        window.Closing+=(s,e)=>{if(busy && (page=="Guide"||page=="Form"||page=="Notifications"))e.Cancel=true;};
         window.PreviewKeyDown+=(s,e)=>{if(!busy && e.Key==System.Windows.Input.Key.Escape){
-            if(page=="Details"){Go("Guide");Check();}
+            if(page=="Details"||page=="Notifications"){Go("Guide");Check();}
             else if(page=="Form"&&stored)Back();else window.Close();
         }};
         new Application().Run(window);

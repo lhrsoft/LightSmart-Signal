@@ -181,7 +181,7 @@ def switch(old,cfg,plan):
                 connect(db,cfg,plan)
 
 
-def handle(cfg,event):
+def handle(cfg,event,*,on_choice=None):
     if not ring.events.relevant(event):return
     with closing(ring.database()) as db:
         local=db.execute('SELECT lamp FROM local_ring WHERE enabled=1').fetchone()
@@ -191,6 +191,8 @@ def handle(cfg,event):
             # 问题和回答不能只等下一轮心跳，快速回复可能把中间状态合并掉。
             try:
                 if change=='choice':
+                    if on_choice:
+                        on_choice()
                     ring.deliver(db,settings(cfg),time.time())
             finally:
                 ring.ensure_worker()

@@ -10,7 +10,7 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import device
 import live
-from events import answers, choice_positions
+from events import answers, choice_positions, question_packet, question_text
 
 START = 'UserPromptSubmit'
 RESUME = 'PostToolUse'
@@ -241,7 +241,7 @@ def flush(conn, path, sender, now, urgent):
         return result
 
 
-def dispatch(event, path=DB, sender=None, now=None, completed=()):
+def dispatch(event, path=DB, sender=None, now=None, completed=(), *, on_choice=None):
     name = event.get('hook_event_name')
     if name not in EVENTS or (not path.exists() and (name == EXIT or name == RESUME and not choice_positions(event))):
         return
@@ -251,6 +251,9 @@ def dispatch(event, path=DB, sender=None, now=None, completed=()):
         with conn:
             conn.execute('BEGIN IMMEDIATE')
             target = process(conn,event,now,completed)
+        # 等待中又来一张卡时灯色不变，新卡仍需单独提醒。
+        if on_choice:
+            on_choice()
         if target:
             try:
                 return flush(conn,path,sender,now,urgent)
@@ -283,23 +286,23 @@ def status():
                     last=row[0] if row else 'no_events',time=int(row[1]) if row else 0,
                     result=row[2] if row else None)
 
-def pending_choice(cfg, session, call):
-    # 复用两套灯已确认的未答题。按卡片判断，不依赖整灯是否刚好从蓝变橙。
+def pending_positions(cfg, session, call):
+    # 两路都收到卡片时，任一路已确认的答案都不再出现在手机上。
+    rows = []
     if len(cfg) != 4 and DB.is_file():
         with closing(sqlite3.connect(DB.as_uri()+'?mode=ro', uri=True, timeout=.5)) as db:
-            if db.execute('SELECT 1 FROM questions WHERE session=? AND call_id=? AND answered=0 LIMIT 1',
-                          (session, call)).fetchone():
-                return True
+            rows.extend(db.execute('SELECT position,answered FROM questions WHERE session=? AND call_id=?',
+                                   (session, call)))
     if len(cfg) >= 4:
         import ring_desktop
         ring = ring_desktop.ring
         path = ring.DATA / 'tasks.sqlite'
         if path.is_file():
             with closing(sqlite3.connect(path.as_uri()+'?mode=ro', uri=True, timeout=.5)) as db:
-                return bool(db.execute('''SELECT 1 FROM questions q JOIN local_ring r ON r.lamp=q.lamp
-                    WHERE r.enabled=1 AND q.lamp=? AND q.session=? AND q.call=? AND q.answered=0 LIMIT 1''',
-                    (ring.target(ring_desktop.settings(cfg)), session.hex(), call.hex())).fetchone())
-    return False
+                rows.extend(db.execute('''SELECT q.position,q.answered FROM questions q JOIN local_ring r ON r.lamp=q.lamp
+                    WHERE r.enabled=1 AND q.lamp=? AND q.session=? AND q.call=?''',
+                    (ring.target(ring_desktop.settings(cfg)), session.hex(), call.hex())))
+    return {i for i,answer in rows if not answer} - {i for i,answer in rows if answer}
 
 
 def queue_choice(cfg, event):
@@ -310,7 +313,8 @@ def queue_choice(cfg, event):
             or device.load(meta, allow_ring=True) != cfg):
         return
     session, call = digest(event['session_id']), digest(event['tool_use_id'])
-    if not pending_choice(cfg, session, call):
+    positions = pending_positions(cfg, session, call)
+    if not positions:
         return
     card = hashlib.sha256(b'codex-choice-v1/' + session + call).hexdigest()
     now = time.time()
@@ -322,12 +326,22 @@ def queue_choice(cfg, event):
                           (card, session, call, meta['vault'], now)).rowcount:
             return
     # 单次短任务。网络延迟不占用灯的发送锁或阻塞 Codex，参数里仅有不可逆的卡片摘要。
-    subprocess.Popen([sys.executable, '-I', '-B', str(Path(__file__).resolve()), '--choice', card],
-                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                     close_fds=True, creationflags=subprocess.CREATE_NO_WINDOW, cwd=str(device.ROOT))
+    payload = b''
+    if device.question_preview(meta['vault']):
+        payload = question_packet(event, positions & set(choice_positions(event)), device.QUESTION_LIMIT)
+    worker = subprocess.Popen([sys.executable, '-I', '-B', str(Path(__file__).resolve()), '--choice', card],
+                              stdin=subprocess.PIPE if payload else subprocess.DEVNULL,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                              close_fds=True, creationflags=subprocess.CREATE_NO_WINDOW, cwd=str(device.ROOT))
+    if payload:
+        try:
+            worker.stdin.write(payload)
+        finally:
+            worker.stdin.close()
+    return True
 
 
-def deliver_choice(card):
+def deliver_choice(card, payload=b''):
     path = device.STATE/'notices.sqlite'
     if not path.is_file():
         return
@@ -344,12 +358,22 @@ def deliver_choice(card):
         try:
             meta = {}
             cfg = device.load(meta, allow_ring=True)
+            positions = set()
             def current():
                 check = {}
-                return (0 <= time.time()-stamp < 15 and device.load(check, allow_ring=True) == cfg
-                        and check['vault'] == vault and pending_choice(cfg, session, call))
+                if not (0 <= time.time()-stamp < 15 and device.load(check, allow_ring=True) == cfg
+                        and check['vault'] == vault):
+                    return False
+                positions.clear()
+                positions.update(pending_positions(cfg, session, call))
+                return bool(positions)
+            def preview(limit):
+                if device.question_preview(vault):
+                    return question_text(payload, positions, limit)
+                return ''
             if meta['vault'] == vault and current():
-                result = device.notify_choice(cfg, card, current)
+                enabled = payload and device.question_preview(vault)
+                result = device.notify_choice(cfg, card, current, preview if enabled else None)
         except Exception:
             result = 'unknown'
         with db:
@@ -357,28 +381,33 @@ def deliver_choice(card):
 
 
 def route_hook(cfg, event):
-    try:
-        route_lights(cfg, event)
-    finally:
-        if event.get('hook_event_name') == RESUME:
+    # 任一路提交了待答题号就可以排队。不要让灯的网络请求占完钩子的时限。
+    queued = False
+    def on_choice():
+        nonlocal queued
+        if not queued:
             try:
-                queue_choice(cfg, event)
+                queued = queue_choice(cfg, event)
             except Exception:
-                # 不可写入通知状态或无法启动发送时，不影响已经提交的灯光事件。
+                # 通知失败不能影响灯光。
                 pass
 
+    choice = event.get('hook_event_name') == RESUME and choice_positions(event)
+    route_lights(cfg, event, on_choice if choice else None)
 
-def route_lights(cfg,event):
+
+def route_lights(cfg, event, on_choice=None):
+    options = {'on_choice':on_choice} if on_choice else {}
     # 灯环使用本地任务队列，单灯只发送汇总。
     completed=()
     if len(cfg)>=4:
         try:
             import ring_desktop
-            completed=ring_desktop.handle(cfg,event) or ()
+            completed=ring_desktop.handle(cfg,event,**options) or ()
         except Exception:
             if len(cfg)==4:raise
     if len(cfg)!=4:
-        dispatch(event,completed=completed)
+        dispatch(event,completed=completed,**options)
         import resume
         resume.ensure()
 
@@ -395,6 +424,6 @@ if __name__=='__main__':
             pass
         print('{}')
     elif len(sys.argv)==3 and sys.argv[1]=='--choice':
-        deliver_choice(sys.argv[2])
+        deliver_choice(sys.argv[2],sys.stdin.buffer.read(4097))
     elif sys.argv[1:]==['--status']:
         print(json.dumps(status()))

@@ -224,17 +224,52 @@ def identify(region, key, identifier, lights=None):
         raise Problem('wrong_device')
     return (cfg+('LS-SG02',) if matches[0].get('ring') else cfg), matches[0]
 
-def notify_choice(cfg, card, current):
+QUESTION_LIMIT = 240
+
+
+def question_preview(vault):
+    # 单独授权当前 Windows 凭据。旧版未设置、文件损坏或换号换灯都只发通用提醒。
+    if type(vault) is not int or vault <= 0:
+        return False
+    try:
+        return json.loads((STATE/'choice-preview.json').read_bytes()) == {
+            'revision':str(vault), 'mode':'question'}
+    except (OSError, ValueError, RecursionError):
+        return False
+
+
+def choice_limit(region):
+    # 旧服务不接收正文。先匿名检查，不能通过重发带正文的请求探测能力。
+    try:
+        caps = api(region, None, 'server', timeout=2)
+        limit = caps.get('signalChoiceQuestionMaxLength')
+        if (caps.get('phonePush') is True and type(caps.get('signalChoiceVersion')) is int
+                and caps['signalChoiceVersion']==1 and type(limit) is int and limit>0):
+            return min(QUESTION_LIMIT, limit)
+    except Exception:
+        pass
+    return 0
+
+
+def notify_choice(cfg, card, current, preview=None):
     # 仅复核已确认的实体灯。与颜色/任务快照分开发送，任何模式都只请求一次。
     lights = discover(*cfg[:2], check_server=False, timeout=2)
     if needs_choice(cfg, lights):
         return 'choose_device'
     selected = {item[2] for item in targets(cfg)}
     ready = [lamp['id'] for lamp in lights if lamp['id'] in selected and lamp['state'] == 'ready']
-    if not ready or not current():
+    if not ready:
+        return 'cancelled'
+    limit = choice_limit(cfg[0]) if preview else 0
+    if not current():
         return 'cancelled'
     identifier = cfg[2] if cfg[2] in ready else ready[0]
-    reply = api(*cfg[:2], 'devices/'+identifier+'/signal-choice', {'eventID':card}, timeout=5)
+    body = {'eventID':card}
+    if limit:
+        question = preview(limit)
+        if question:
+            body['question'] = question
+    reply = api(*cfg[:2], 'devices/'+identifier+'/signal-choice', body, timeout=5)
     status = reply.get('channels', {}).get('phonePush')
     return status if status in ('accepted', 'not_enabled', 'duplicate', 'failed') else 'unknown'
 

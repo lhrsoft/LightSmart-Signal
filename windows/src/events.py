@@ -7,6 +7,8 @@ import getpass
 import hashlib
 import json
 import os
+import re
+import unicodedata
 from pathlib import Path
 import sqlite3
 import subprocess
@@ -54,6 +56,65 @@ def choice_positions(event):
     return tuple(i for i, q in enumerate(questions)
                  if isinstance(q, dict) and isinstance(q.get("options"), list)
                  and any(isinstance(opt, str) and opt.strip() for opt in q["options"]))
+
+
+# 只在用户主动选择「具体问题」时处理题干。明显含有凭据的卡片仍发通用文案。
+_PRIVATE = re.compile(
+    r"ls_(?:owner|key|signal)_|sg-[a-f0-9]{32}|(?:ghp_|github_pat_|sk-)[a-z0-9_-]{12,}|"
+    r"-----BEGIN |Bearer\s+\S+|https?://[^/\s]+:[^/\s]+@|"
+    r"(?:密码|验证码|密钥|口令|password|passcode|api[ _-]?key|secret|token|otp)"
+    r"(?:\s*(?:是|为|[:：=])\s*\S+|\s+[^\s，。！？]+|[0-9]{4,})|"
+    r"\b[A-Za-z0-9_-]{36,}\b", re.I)
+
+
+def question_title(value):
+    if not isinstance(value, str) or len(value)>8192:
+        return ''
+    # 换行收为一个空格，丢弃不可见的方向控制符，允许 emoji 使用连接符。
+    text = ' '.join(''.join(ch for ch in value if ch.isspace() or ch=='\u200d'
+                            or not unicodedata.category(ch).startswith('C')).split())
+    if _PRIVATE.search(unicodedata.normalize('NFKC',text).replace('\u200d','')) or not any(
+            unicodedata.category(ch)[0] in 'LNPS' for ch in text):
+        return ''
+    return text
+
+
+def question_packet(event, positions, limit):
+    """只经本机匿名管道传题号和题干。选项、回复和原始事件不入管道。"""
+    params = unpack(event.get('tool_input'))
+    questions = params.get('questions') if isinstance(params, dict) else None
+    if not isinstance(questions, list):
+        return b''
+    rows = []
+    remaining = 3800
+    for i in sorted(positions):
+        if not 0<=i<len(questions) or not isinstance(questions[i],dict):
+            return b''
+        title = question_title(questions[i].get('title',questions[i].get('question')))
+        if not title:
+            return b''
+        row = json.dumps([i,title[:limit+1]],ensure_ascii=False).encode('utf8')
+        if remaining < len(row)+1:
+            break
+        rows.append(row)
+        remaining -= len(row)+1
+    return b'['+b','.join(rows)+b']' if rows else b''
+
+
+def question_text(packet, pending, limit):
+    if not packet or not pending or not 0<len(packet)<=4096:
+        return ''
+    try:
+        rows = json.loads(packet.decode('utf8'))
+        if not isinstance(rows,list):
+            return ''
+        titles = [question_title(text) for index,text in rows if type(index) is int and index in pending]
+    except (ValueError, TypeError, RecursionError):
+        return ''
+    if not titles or not all(titles):
+        return ''
+    text = titles[0] if len(titles)==1 else '  '.join(f'{n}. {title}' for n,title in enumerate(titles,1))
+    return text if len(text)<=limit else text[:limit-1].rstrip()+'…'
 
 
 def reply_rows(text):

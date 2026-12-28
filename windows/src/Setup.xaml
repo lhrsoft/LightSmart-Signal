@@ -62,6 +62,35 @@
     </ControlTemplate>
    </Setter.Value></Setter>
   </Style>
+  <Style x:Key="NotificationOption" TargetType="RadioButton" BasedOn="{StaticResource {x:Type RadioButton}}">
+   <Setter Property="Height" Value="68"/>
+   <Setter Property="Template">
+    <Setter.Value><ControlTemplate TargetType="RadioButton">
+     <Border x:Name="Card" CornerRadius="13" BorderThickness="1.3" BorderBrush="#D5E3F7" Background="#FAFCFF" Padding="15,0">
+      <DockPanel>
+       <Grid DockPanel.Dock="Right" Width="20" Height="20" VerticalAlignment="Center">
+        <Ellipse x:Name="Circle" StrokeThickness="1.4" Stroke="#9CAFC8" Fill="White"/>
+        <Path x:Name="Check" Stroke="White" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+              Data="M 1 5 L 4.5 8.5 L 11 1" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Hidden"/>
+       </Grid>
+       <ContentPresenter VerticalAlignment="Center" Margin="0,0,10,0"/>
+      </DockPanel>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Card" Property="Background" Value="#F0F6FF"/></Trigger>
+      <Trigger Property="IsChecked" Value="True">
+       <Setter TargetName="Card" Property="Background" Value="#EFF6FF"/>
+       <Setter TargetName="Card" Property="BorderBrush" Value="#5097EC"/>
+       <Setter TargetName="Circle" Property="Stroke" Value="{StaticResource Blue}"/>
+       <Setter TargetName="Circle" Property="Fill" Value="{StaticResource Blue}"/>
+       <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
+       <Setter Property="Foreground" Value="#095FCA"/>
+      </Trigger>
+      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Card" Property="BorderBrush" Value="#095FCA"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value>
+   </Setter>
+  </Style>
  </Grid.Resources>
  <Grid.Background>
   <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.9"><GradientStop Color="#E7F1FF"/><GradientStop Color="#F0F5FD" Offset="0.65"/><GradientStop Color="#EBF0FB" Offset="1"/></LinearGradientBrush>
@@ -280,10 +309,31 @@
     </Border>
     <Grid Grid.Row="2" Margin="-4,0,-4,5">
      <Button x:Name="SeeEvents" Content="查看联动详情 ›" HorizontalAlignment="Left" Style="{StaticResource Link}"/>
+     <Button x:Name="SeeNotifications" Content="通知内容 ›" HorizontalAlignment="Center" Style="{StaticResource Link}"/>
      <Button x:Name="RefreshTrust" Content="重新检查" HorizontalAlignment="Right" Style="{StaticResource Link}"/>
      <Button x:Name="Membership" Content="断开本机" HorizontalAlignment="Right" Style="{StaticResource Link}" Visibility="Collapsed"/>
     </Grid>
    </Grid>
+   <StackPanel x:Name="Notifications" Visibility="Collapsed">
+    <TextBlock Style="{StaticResource Title}" Text="iPhone 通知内容"/>
+    <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,15" Text="本机 Codex 等你选择时，通知将显示以下内容。"/>
+    <RadioButton x:Name="GenericNotice" GroupName="NotificationContent" Style="{StaticResource NotificationOption}"
+                 AutomationProperties.Name="通用提醒" AutomationProperties.HelpText="Codex 正在等待你的选择，请回到电脑查看。">
+     <StackPanel>
+      <TextBlock Text="通用提醒" Style="{StaticResource Label}"/>
+      <TextBlock Text="Codex 正在等待你的选择，请回到电脑查看。" Style="{StaticResource Sub}" Margin="0,4,0,0"/>
+     </StackPanel>
+    </RadioButton>
+    <RadioButton x:Name="QuestionNotice" GroupName="NotificationContent" Style="{StaticResource NotificationOption}" Margin="0,10,0,0"
+                 AutomationProperties.Name="具体问题" AutomationProperties.HelpText="问题会经轻智能和 Apple 发送到同一账号已订阅的 iPhone，可能显示在锁屏上。">
+     <StackPanel>
+      <TextBlock Text="具体问题" Style="{StaticResource Label}"/>
+      <TextBlock Text="例如「要把新版本安装到测试手机吗？」" Style="{StaticResource Sub}" Margin="0,4,0,0"/>
+     </StackPanel>
+    </RadioButton>
+    <TextBlock x:Name="NoticePrivacy" Style="{StaticResource Sub}" Margin="0,14,0,0" LineHeight="20"
+               Text="具体问题会经轻智能和 Apple 发送到同一账号已订阅的 iPhone，可能显示在锁屏上。"/>
+   </StackPanel>
    <StackPanel x:Name="Details" Visibility="Collapsed">
     <Grid>
      <TextBlock Style="{StaticResource Title}" Text="联动详情"/>

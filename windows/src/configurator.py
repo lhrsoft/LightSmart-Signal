@@ -13,6 +13,7 @@ import subprocess
 import sys
 import threading
 import time
+import uuid
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -222,6 +223,32 @@ def describe(cfg, out, verified):
     else:out.pop('ring',None)
     out.update(stored=True, region=region, tested=verified, savedId=identifier,
                maskedKey=key[:10] + '********' + key[-4:])
+    stamp = written()
+    out.update(previewRevision=str(stamp), questionPreview=device.question_preview(stamp))
+
+
+def preview_mode(cfg, values, out):
+    # 只改本机提醒偏好。这里不试灯、不发送通知，也不重写 Windows 凭据。
+    mode = values.get('state')
+    if mode not in ('generic','question'):
+        raise device.Problem('bad_state')
+    if (not cfg or values.get('deviceId') != cfg[2] or values.get('region') != cfg[0]
+            or values.get('singleId','') != (cfg[4] if len(cfg)==5 else '')
+            or values.get('previewRevision') != out['previewRevision'] or saved() != cfg):
+        raise device.Problem('wrong_device')
+    stamp = written()
+    if str(stamp) != out['previewRevision']:
+        raise device.Problem('vault_error')
+    path = device.STATE/'choice-preview.json'
+    temp = path.with_name('preview-'+uuid.uuid4().hex+'.tmp')
+    try:
+        temp.write_text(json.dumps(dict(revision=str(stamp),mode=mode)),encoding='ascii')
+        temp.replace(path)
+        if (saved() != cfg or written()!=stamp or device.question_preview(stamp)!=(mode=='question')):
+            raise device.Problem('vault_error')
+    finally:
+        temp.unlink(missing_ok=True)
+    out.update(result='ok',questionPreview=mode=='question')
 
 
 def persist(cfg, old):
@@ -321,7 +348,9 @@ def run(action, values):
         old = saved()
         if old:
             describe(old, out, tested())
-        if action == 'discover':
+        if action == 'preview_mode':
+            preview_mode(old, values, out)
+        elif action == 'discover':
             out['lights'] = device.discover(*credentials(values, old))
             out['selection'] = device.selection(out['lights'])
             out['choose'] = bool(old and values.get('useSaved') and device.needs_choice(old, out['lights']))
