@@ -77,7 +77,7 @@
       "hex": "#298BFF"
     },
     "waiting": {
-      "event": "An accepted choice card with selectable options is still pending",
+      "event": "Waiting for your choice",
       "light": "amber pulse",
       "body": {
         "state": "waiting"

@@ -147,7 +147,7 @@
       }
     },
     "waiting": {
-      "event": "An accepted choice card with selectable options is still pending",
+      "event": "Waiting for your choice",
       "hex": "#FF8600",
       "body": {
         "kind": "color",
