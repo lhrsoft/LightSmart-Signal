@@ -10,6 +10,7 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import device
 import live
+from events import answers, choice_positions
 
 START = 'UserPromptSubmit'
 RESUME = 'PostToolUse'
@@ -20,9 +21,8 @@ FINISH = {'Stop':'done','Interrupt':'interrupted'}
 EVENTS = (START, RESUME, MODEL, *FINISH, EXIT)
 DB = device.STATE / 'activity.sqlite'
 MAX_AGE = 24 * 60 * 60
+WORK_LIMIT = 30 * 60
 ACTIVE = ('working', 'waiting')
-ASK = 'request_user_input_async'
-REPLY = 'send_user_message_question_reply'
 
 
 def digest(s):
@@ -36,6 +36,7 @@ def prepare(db, now):
         subtask INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(session,turn))''')
     db.execute('CREATE TABLE IF NOT EXISTS light (id INTEGER PRIMARY KEY, phase TEXT, stamp REAL, result TEXT)')
     db.execute('CREATE TABLE IF NOT EXISTS desired (id INTEGER PRIMARY KEY, phase TEXT)')
+    db.execute('CREATE TABLE IF NOT EXISTS task_start (id INTEGER PRIMARY KEY, stamp REAL)')
     db.execute('''CREATE TABLE IF NOT EXISTS pending (
         session BLOB, turn BLOB, actor BLOB, tool BLOB, call_id BLOB, signature BLOB,
         UNIQUE(session,turn,actor,call_id))''')
@@ -72,55 +73,6 @@ def prepare(db, now):
     db.execute("""UPDATE turns AS t SET phase=CASE WHEN subtask=1 THEN 'idle' ELSE 'working' END,
                  tool=NULL WHERE phase='waiting' AND NOT EXISTS (
                  SELECT 1 FROM questions q WHERE q.session=t.session AND q.turn=t.turn AND q.answered=0)""")
-
-
-def unpack(value):
-    if isinstance(value, str):
-        try:
-            return json.loads(value)
-        except (ValueError, RecursionError):
-            return None
-    return value
-
-
-def choice_positions(data):
-    # 只认客户端确认接收的选择题。混合卡保留原始题号，避免回答错位。
-    if data.get('tool_name') not in (ASK, 'functions.' + ASK):
-        return ()
-    call = data.get('tool_use_id')
-    if not isinstance(call, str) or not call:
-        return ()
-    value = unpack(data.get('tool_input'))
-    result = unpack(data.get('tool_response'))
-    if isinstance(result, dict) and 'output' in result:
-        result = unpack(result['output'])
-    if not isinstance(result, dict) or result.get('accepted') is not True:
-        return ()
-    questions = value.get('questions') if isinstance(value, dict) else None
-    if not isinstance(questions, list) or len(questions) > 100:
-        return ()
-    return tuple(i for i, q in enumerate(questions)
-                 if isinstance(q, dict) and isinstance(q.get('options'), list)
-                 and any(isinstance(option, str) and option.strip() for option in q['options']))
-
-
-def answers(prompt):
-    # 只识别客户端结构化回复，普通文本、其他工具和其他对话都不能解除等待。
-    if not isinstance(prompt, str):
-        return set()
-    text = prompt.strip()
-    prefix, suffix = '<'+REPLY+'>', '</'+REPLY+'>'
-    if not text.startswith(prefix) or not text.endswith(suffix):
-        return set()
-    rows = unpack(text[len(prefix):-len(suffix)])
-    ids = set()
-    if isinstance(rows, list):
-        for row in rows:
-            item = unpack(row.get('questionItemId')) if isinstance(row, dict) else None
-            if (isinstance(item, list) and len(item)==3 and item[0]==ASK
-                    and isinstance(item[1], str) and item[1] and type(item[2]) is int and 0<=item[2]<100):
-                ids.add((digest(item[1]),item[2]))
-    return ids
 
 
 def task_phase(db, key, subtask):
@@ -176,19 +128,27 @@ def aggregate(db, terminal):
     return terminal
 
 
-def process(conn, data, now):
+def process(conn, data, now, completed=()):
     event = data.get('hook_event_name')
     raw_session, raw_turn = data.get('session_id'), data.get('turn_id')
     if event not in EVENTS or not isinstance(raw_session,str) or not raw_session:
-        return
-    ids = answers(data.get('prompt')) if event == START else None
-    if not ids and event != EXIT and (not isinstance(raw_turn,str) or not raw_turn):
         return
     child = data.get('agent_id')
     if child and event in (MODEL, START, EXIT):
         return
     session = digest(raw_session)
+    has_turn = isinstance(raw_turn,str) and bool(raw_turn)
     prepare(conn, now)
+
+    def pending():
+        if not has_turn:
+            return ()
+        return conn.execute("""SELECT call_id,position FROM questions
+            WHERE session=? AND turn=? AND answered=0""", (session,digest(raw_turn)))
+
+    ids = answers(data.get('prompt'), pending, digest) if event == START else None
+    if not ids and event != EXIT and not has_turn:
+        return
     if ids:
         if not record_answers(conn,session,ids,now):
             return
@@ -206,7 +166,7 @@ def process(conn, data, now):
         row = conn.execute('SELECT phase,subtask FROM turns WHERE session=? AND turn=?', key).fetchone()
         if row and row[0] not in ACTIVE and row[0]!='idle':
             return
-        if event == START and row and not row[1]:
+        if event == START and row and not row[1] and row[0]!='idle':
             return
         subtask = int(bool(child) and (not row or row[1]))
         positions = choice_positions(data) if event == RESUME else ()
@@ -224,8 +184,17 @@ def process(conn, data, now):
                 track_choices(conn,key,data,positions)
             # 子任务退出、普通工具返回和进度更新均不代替用户回答。
             phase = task_phase(conn, key, subtask)
+        if event in (START, MODEL) and not child and (not row or row[1]):
+            # 短按熄灭不改变上次发送的色值。新主轮即使同为蓝色也需送达一次。
+            conn.execute('INSERT OR REPLACE INTO task_start VALUES(1,?)', (now,))
         conn.execute('INSERT OR REPLACE INTO turns(session,turn,phase,tool,stamp,subtask) VALUES(?,?,?,?,?,?)',
                      (*key,phase,None,now,subtask))
+    # 先记录当前真实事件，再补齐另一路已收到的同一主轮结果，不能吞掉本次 Stop。
+    # 仅排除过期工作，绝不推断成功或清除未答问题。
+    if completed:
+        conn.executemany("""UPDATE turns SET phase=?,stamp=?
+            WHERE session=? AND turn=? AND subtask=0 AND phase='working' AND stamp<=?""", completed)
+    conn.execute("UPDATE turns SET phase='idle' WHERE phase='working' AND stamp<?", (now-WORK_LIMIT,))
     target = aggregate(conn, phase)
     previous = conn.execute('SELECT phase FROM desired WHERE id=1').fetchone()
     conn.execute('INSERT OR REPLACE INTO desired VALUES(1,?)', (target,))
@@ -238,7 +207,8 @@ def should_send(conn, target, now):
     if not prior or prior[0] != target:
         return True
     if prior[2] in ('queued','device_applied'):
-        return False
+        return bool(target in ACTIVE and conn.execute(
+            'SELECT 1 FROM task_start WHERE id=1 AND stamp>?', (prior[1],)).fetchone())
     # 离线、繁忙或网络错误不算送达。下次事件到来时限频重试当前状态。
     delay = 60 if prior[2] == 'http_429' else 3 if target == 'waiting' else 8
     return now - prior[1] >= delay
@@ -271,7 +241,7 @@ def flush(conn, path, sender, now, urgent):
         return result
 
 
-def dispatch(event, path=DB, sender=None, now=None):
+def dispatch(event, path=DB, sender=None, now=None, completed=()):
     name = event.get('hook_event_name')
     if name not in EVENTS or (not path.exists() and (name == EXIT or name == RESUME and not choice_positions(event))):
         return
@@ -280,7 +250,7 @@ def dispatch(event, path=DB, sender=None, now=None):
     with closing(sqlite3.connect(path,timeout=1.0 if urgent else 4)) as conn:
         with conn:
             conn.execute('BEGIN IMMEDIATE')
-            target = process(conn,event,now)
+            target = process(conn,event,now,completed)
         if target:
             try:
                 return flush(conn,path,sender,now,urgent)
@@ -296,8 +266,10 @@ def status():
         return dict(active=0, waiting=0, requests=0, questions=0, desired=None, last='no_events')
     with closing(sqlite3.connect(DB.as_uri()+'?mode=ro',uri=True)) as conn:
         conn.execute('BEGIN')
-        cutoff = time.time() - MAX_AGE
-        counts=dict(conn.execute("SELECT phase,COUNT(*) FROM turns WHERE stamp>=? GROUP BY phase",(cutoff,)))
+        now = time.time()
+        cutoff = now - MAX_AGE
+        counts=dict(conn.execute("""SELECT phase,COUNT(*) FROM turns
+            WHERE stamp>=? AND (phase<>'working' OR stamp>=?) GROUP BY phase""",(cutoff,now-WORK_LIMIT)))
         row=conn.execute('SELECT phase,stamp,result FROM light WHERE id=1').fetchone()
         tables = {name for name, in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         questions = 0
@@ -398,14 +370,15 @@ def route_hook(cfg, event):
 
 def route_lights(cfg,event):
     # 灯环使用本地任务队列，单灯只发送汇总。
+    completed=()
     if len(cfg)>=4:
         try:
             import ring_desktop
-            ring_desktop.handle(cfg,event)
+            completed=ring_desktop.handle(cfg,event) or ()
         except Exception:
             if len(cfg)==4:raise
     if len(cfg)!=4:
-        dispatch(event)
+        dispatch(event,completed=completed)
         import resume
         resume.ensure()
 

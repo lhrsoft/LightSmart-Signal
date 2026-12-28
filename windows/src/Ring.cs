@@ -180,11 +180,16 @@ partial class Setup {
         Text("SavedText").Foreground=Ink(!online?Muted:Green);
         Show("Membership",valid && Find<Border>("RingPanel").Visibility==Visibility.Visible);
         Btn("Membership").Content=singleId!=""?(s.joined?"暂停灯环":"连接灯环"):(s.joined?"断开本机":"连接本机");
+        // 标题和四个状态数共用同一份灯位统计。完成和中断仍占灯位，不计入进行中。
+        var counts=new int[4];
+        if(valid)foreach(char slot in s.slots){
+            if(slot>='1'&&slot<='4')counts[slot-'1']++;
+        }
         int kind=Array.IndexOf(effects,s.mode);
         string mode=s.result=="syncing"?"正在同步灯环":!valid?"暂时无法同步":kind<0?"AI 工作状态":effectTitles[kind];
         string detail="";
         if(valid){
-            if(s.mode=="tasks")detail=s.slots.Count(x=>x!='0')+" / 24";
+            if(s.mode=="tasks")detail="进行中 "+(counts[0]+counts[1])+" · 灯位 "+counts.Sum()+"/24";
             else if(s.mode=="clock")detail=s.minute<0?"时区不可用":(s.minute/60).ToString("00")+":"+(s.minute%60).ToString("00");
             else if(s.mode!="off")detail="亮度 "+s.level+"%"+(s.mode=="steady"?"":" · "+(4.0/seconds[s.speed-1]).ToString("0.0")+"×");
         }
@@ -206,7 +211,7 @@ partial class Setup {
         Show("RingCloseTip",!manual&&valid&&s.joined&&s.allocation=="active");
         Text("ActionTitle").Text=singleId!=""?"点选状态同时试灯，灯环试亮 8 秒":manual?"点选状态，切回 AI 并试灯 8 秒":"点选状态，用空闲灯位试灯 8 秒";
         for(int i=0;i<4;i++){
-            int count=valid?s.slots.Count(x=>x=='1'+i):0;
+            int count=counts[i];
             counters[i].Text=valid?count.ToString():"—";
             choices[i].IsEnabled=RingReady(s);
             choices[i].Background=Ink(i==highlighted?"#1D385A":"#FBFDFF");

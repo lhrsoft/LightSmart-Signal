@@ -17,6 +17,7 @@ from client import EVENTS
 
 ASK = "request_user_input_async"
 REPLY = "send_user_message_question_reply"
+CARD_ACTIONS = frozenset(("继续", "继续执行", "取消", "取消选择", "跳过", "continue", "cancel", "skip"))
 HOOKS = set(EVENTS) | {"PreModelRequest", "PostToolUse", "SessionEnd"}
 MAX_AGE = 86400
 
@@ -55,19 +56,46 @@ def choice_positions(event):
                  and any(isinstance(opt, str) and opt.strip() for opt in q["options"]))
 
 
-def answers(prompt):
-    text = prompt.strip() if isinstance(prompt, str) else ""
+def reply_rows(text):
+    # 只读消息开头连续的回复块。按 JSON 边界解析，答复里引用的标签不是下一张卡。
     prefix, suffix = "<" + REPLY + ">", "</" + REPLY + ">"
-    if not text.startswith(prefix) or not text.endswith(suffix):
+    offset = 0
+    decoder = json.JSONDecoder()
+    while text.startswith(prefix, offset):
+        offset += len(prefix)
+        while offset < len(text) and text[offset].isspace():
+            offset += 1
+        try:
+            rows, offset = decoder.raw_decode(text, offset)
+        except (ValueError, RecursionError):
+            return
+        while offset < len(text) and text[offset].isspace():
+            offset += 1
+        if not isinstance(rows, list) or not text.startswith(suffix, offset):
+            return
+        yield from rows
+        offset += len(suffix)
+        while offset < len(text) and text[offset].isspace():
+            offset += 1
+
+
+def answers(prompt, pending=None, digest=fingerprint):
+    """两种灯共用同一套答题规则。仅在明确操作且无题号时查询本轮待答卡。"""
+    if not isinstance(prompt, str):
         return set()
-    rows = unpack(text[len(prefix):-len(suffix)])
+    text = prompt.strip()
+    if pending and len(text) <= 16 and text.casefold() in CARD_ACTIONS:
+        items = set(pending())
+        return items if len({call for call, _ in items}) == 1 else set()
     items = set()
-    if isinstance(rows, list):
-        for row in rows:
-            item = unpack(row.get("questionItemId")) if isinstance(row, dict) else None
-            if (isinstance(item, list) and len(item) == 3 and item[0] == ASK
-                    and isinstance(item[1], str) and item[1] and type(item[2]) is int and 0 <= item[2] < 100):
-                items.add((fingerprint(item[1]), item[2]))
+    for row in reply_rows(text):
+        item = unpack(row.get("questionItemId")) if isinstance(row, dict) else None
+        if (isinstance(item, list) and len(item) == 3 and item[0] == ASK
+                and isinstance(item[1], str) and item[1] and type(item[2]) is int and 0 <= item[2] < 100):
+            try:
+                items.add((digest(item[1]), item[2]))
+            except UnicodeEncodeError:
+                continue
     return items
 
 
@@ -109,16 +137,29 @@ def transition(db, event, lamp, now):
     if child and name != "PostToolUse":
         return
     scope = (lamp, fingerprint(session))
-    replies = answers(event.get("prompt")) if name == "UserPromptSubmit" else ()
     prepare(db, lamp, now)
+
+    def pending_card():
+        if not isinstance(turn, str) or not turn:
+            return ()
+        return db.execute("""SELECT call,position FROM questions
+            WHERE lamp=? AND session=? AND turn=? AND answered=0""", (*scope, fingerprint(turn)))
+
+    replies = answers(event.get("prompt"), pending_card) if name == "UserPromptSubmit" else ()
     if replies:
         # Replies may arrive on another turn, or even before the asynchronous PostToolUse.
         changed = False
         for call, index in replies:
             item = (*scope, call, index)
-            changed |= bool(db.execute("""UPDATE questions SET answered=1 WHERE lamp=? AND session=?
-                AND call=? AND position=? AND answered=0""", item).rowcount)
-            db.execute("INSERT OR IGNORE INTO questions VALUES(?,?,NULL,?,?,1,?)", (*item, now))
+            if db.execute("""UPDATE questions SET answered=1 WHERE lamp=? AND session=?
+                    AND call=? AND position=? AND answered=0""", item).rowcount:
+                changed = True
+                # 回复可能由另一轮转交。只刷新实际答复的原轮，不让重放恢复已过期的任务。
+                db.execute("""UPDATE tasks SET stamp=? WHERE lamp=? AND session=? AND phase='working'
+                    AND turn=(SELECT turn FROM questions WHERE lamp=? AND session=? AND call=? AND position=?)""",
+                    (now, *scope, *item))
+            else:
+                db.execute("INSERT OR IGNORE INTO questions VALUES(?,?,NULL,?,?,1,?)", (*item, now))
         if not changed:
             return
     elif name == "SessionEnd":
@@ -158,7 +199,8 @@ def transition(db, event, lamp, now):
     phase = aggregate(db, lamp)
     db.execute("""INSERT INTO lights VALUES(?,?,NULL,?)
         ON CONFLICT(lamp) DO UPDATE SET desired=excluded.desired,stamp=excluded.stamp""", (lamp, phase, now))
-    return phase
+    # 由实际落库结果决定是否立即同步，避免下游重新猜测无题号操作的含义。
+    return "choice" if replies or name == "PostToolUse" else "task"
 
 
 def relevant(event):

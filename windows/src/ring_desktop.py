@@ -186,15 +186,21 @@ def handle(cfg,event):
     with closing(ring.database()) as db:
         local=db.execute('SELECT lamp FROM local_ring WHERE enabled=1').fetchone()
         if local!=(ring.target(settings(cfg)),):return
-        if ring.accept(db,event,time.time()):
+        change=ring.accept(db,event,time.time())
+        if change:
             # 问题和回答不能只等下一轮心跳，快速回复可能把中间状态合并掉。
-            immediate=(event.get('hook_event_name')=='PostToolUse' or
-                       event.get('hook_event_name')=='UserPromptSubmit' and ring.events.answers(event.get('prompt')))
             try:
-                if immediate:
+                if change=='choice':
                     ring.deliver(db,settings(cfg),time.time())
             finally:
                 ring.ensure_worker()
+        if len(cfg)==5:
+            # 仅对当前配对的双灯提供已结束的主轮摘要，不能把另一盏灯的记录带入单灯。
+            rows=db.execute("""SELECT t.phase,t.stamp,t.session,t.turn FROM tasks t
+                JOIN local_ring r USING(lamp) WHERE r.enabled=1 AND t.lamp=?
+                AND t.phase IN ('done','interrupted') AND t.stamp>=?""",
+                (local[0],time.time()-ring.events.MAX_AGE))
+            return [(state,stamp,bytes.fromhex(s),bytes.fromhex(t),stamp) for state,stamp,s,t in rows]
 
 
 def allocation(cfg,parts,now=None):

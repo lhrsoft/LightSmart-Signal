@@ -1,0 +1,296 @@
+"""在隔离临时目录验证真实选择事件的端到端分流，不连服务器或读取本机凭据。"""
+import json
+from contextlib import closing
+from pathlib import Path
+import runpy
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+
+
+SRC = Path(__file__).resolve().parents[1] / 'windows' / 'src'
+sys.path.insert(0, str(SRC))
+import device
+import resume
+import ring_client as ring
+import ring_desktop
+
+
+class ChoiceNotificationTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+        self.single = ('cn', 'ls_key_' + 'x'*43, 'sg-'+'1'*32)
+        self.ring = (*self.single[:2], 'sg-'+'2'*32, 'LS-SG02')
+        self.pair = (*self.ring, self.single[2])
+        self.cfg = self.pair
+        self.vault = 12
+        self.requests = []
+        self.answer = 'accepted'
+
+        def read(meta=None, *, allow_ring=False):
+            if meta is not None:
+                meta['vault'] = self.vault
+            return self.cfg if allow_ring else device.single_config(self.cfg)
+
+        def api(region, key, path, body=None, **kwargs):
+            self.requests.append((path, body))
+            return {'channels': {'phonePush': self.answer}}
+
+        self.child = self.mock(subprocess, 'Popen')
+        self.mock(device, 'STATE', self.base)
+        self.mock(device, 'load', read)
+        self.mock(device, 'api', api)
+        self.mock(device, 'HTTPSConnection', None)
+        self.mock(device, 'adv', None)
+        self.single_send = self.mock(device, 'send', return_value='queued')
+        self.mock(resume, 'ensure')
+        self.mock(ring, 'DATA', self.base / 'ring-data')
+        self.mock(ring, 'ensure_worker')
+        self.ring_send = self.mock(ring, 'deliver')
+        database = ring.database
+        self.mock(ring, 'database', lambda: database(ring.DATA))
+        with closing(ring.database()) as db:
+            ring.configure(db, ring.target(ring_desktop.settings(self.cfg)))
+            db.execute('UPDATE local_ring SET enabled=1')
+            db.commit()
+        self.roster = [dict(id=c[2], ring=len(c)==4, state='ready', name='Lamp')
+                       for c in device.targets(self.cfg)]
+        self.mock(device, 'discover', return_value=self.roster)
+        device.remember_choice(self.cfg, self.roster)
+        hooks = runpy.run_path(str(SRC / '__main__.py'))
+        self.route = hooks['route_hook']
+        self.deliver = hooks['deliver_choice']
+
+    def mock(self, target, name, *args, **kwargs):
+        p = patch.object(target, name, *args, **kwargs)
+        self.addCleanup(p.stop)
+        return p.start()
+
+    def ask(self, call='first', **changes):
+        event = dict(hook_event_name='PostToolUse', session_id='session', turn_id='turn',
+                     tool_name='functions.request_user_input_async', tool_use_id=call,
+                     tool_response={'output': '{"accepted":true}'},
+                     tool_input={'questions': [{'title':'private-question','options':['private-option']}] * 2})
+        self.route(self.cfg, dict(event, **changes))
+
+    @staticmethod
+    def block(call='first', positions=(0, 1)):
+        items = [{'questionItemId':json.dumps(['request_user_input_async',call,i])} for i in positions]
+        return '<send_user_message_question_reply>'+json.dumps(items)+'</send_user_message_question_reply>'
+
+    def submit(self, prompt, session='session', turn='turn'):
+        self.route(self.cfg, dict(hook_event_name='UserPromptSubmit',session_id=session,turn_id=turn,
+                                  prompt=prompt))
+
+    def reply(self):
+        self.submit(self.block(), turn='other')
+
+    def assert_lights(self, pending, *states):
+        # 通知会核对两路。任一库遗漏回复，都可能让已撤销的提醒再次发出。
+        with closing(ring.database()) as db:
+            lamp, source = db.execute('SELECT lamp,source FROM local_ring WHERE enabled=1').fetchone()
+            tasks, excess = ring.tasks_for(db, lamp, source, time.time())
+            self.assertEqual(excess, 0)
+            self.assertCountEqual([task['state'] for task in tasks], states)
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM questions WHERE answered=0').fetchone()[0], pending)
+        with closing(sqlite3.connect(self.base/'activity.sqlite')) as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM questions WHERE answered=0').fetchone()[0], pending)
+            expected = 'waiting' if 'waiting' in states else 'working'
+            self.assertEqual(db.execute('SELECT phase FROM desired WHERE id=1').fetchone(), (expected,))
+            self.assertEqual(self.single_send.call_args.args[1], expected)
+
+    def run_worker(self, i=-1):
+        command = self.child.call_args_list[i].args[0]
+        self.assertEqual(command[-2], '--choice')
+        self.assertRegex(command[-1], '^[0-9a-f]{64}$')
+        self.assertNotIn(self.single[1], str(command))
+        self.deliver(command[-1])
+        with closing(sqlite3.connect(self.base/'notices.sqlite')) as db:
+            return db.execute('SELECT result FROM notices WHERE card=?', (command[-1],)).fetchone()[0]
+
+    def test_two_lights_two_questions_one_notice(self):
+        self.ask()
+        self.ask()
+        self.assertEqual(self.child.call_count, 1)
+        self.assertEqual(self.run_worker(), 'accepted')
+        self.run_worker()
+        self.assertEqual(len(self.requests), 1)
+        self.assertEqual(self.requests[0][0], 'devices/'+self.ring[2]+'/signal-choice')
+        self.assertEqual(list(self.requests[0][1]), ['eventID'])
+        self.assertTrue(self.single_send.called and self.ring_send.called)
+        self.assertNotIn('private-', str(self.requests))
+        self.assertNotIn(b'private-', (self.base/'notices.sqlite').read_bytes())
+
+    def test_unrelated_or_unaccepted(self):
+        self.ask(tool_name='other')
+        self.ask(tool_response={'accepted':False})
+        self.ask(tool_input={'questions':[{'title':'text only'}]})
+        self.child.assert_not_called()
+
+    def test_early_answer_and_replay(self):
+        self.reply()
+        self.ask()
+        self.ask()
+        self.child.assert_not_called()
+
+    def test_answer_before_delivery(self):
+        self.ask()
+        self.reply()
+        self.assertEqual(self.run_worker(), 'cancelled')
+        self.assertFalse(self.requests)
+
+    def test_adjacent_reply_blocks_and_followup_resume_both_active_tasks(self):
+        self.route(self.cfg, dict(hook_event_name='Stop', session_id='finished', turn_id='past'))
+        self.submit('开始任务', session='parallel')
+        self.ask()
+        self.ask('second')
+        self.assert_lights(4, 'working', 'waiting', 'done')
+        self.submit(self.block()+'\n'+self.block('second')+'\n请接着处理余下步骤')
+        self.assert_lights(0, 'working', 'working', 'done')
+        self.assertEqual(self.child.call_count, 2)
+        self.assertEqual([self.run_worker(i) for i in (0, 1)], ['cancelled', 'cancelled'])
+        self.assertFalse(self.requests)
+
+    def test_explicit_choice_dismisses_only_the_unique_card_in_this_turn(self):
+        for i, text in enumerate(('继续', '取消', '跳过')):
+            with self.subTest(text=text):
+                call = 'card'+str(i)
+                self.ask(call)
+                self.assert_lights(2, 'waiting')
+                self.submit(text)
+                self.assert_lights(0, 'working')
+                self.ask(call)
+                self.assert_lights(0, 'working')
+                self.assertEqual(self.child.call_count, i+1)
+                self.assertEqual(self.run_worker(i), 'cancelled')
+        self.assertFalse(self.requests)
+
+    def test_ambiguous_dismissal_does_not_clear_two_cards(self):
+        self.ask()
+        self.ask('second')
+        self.submit('跳过')
+        self.assert_lights(4, 'waiting')
+        self.reply()
+        self.assert_lights(2, 'waiting')
+        self.assertEqual(self.run_worker(0), 'cancelled')
+        self.assertEqual(self.run_worker(1), 'accepted')
+        self.submit('继续')
+        self.assert_lights(0, 'working')
+        self.assertEqual(len(self.requests), 1)
+
+    def test_reply_and_dismissal_are_scoped_to_session_and_turn(self):
+        self.ask()
+        self.ask('sibling', turn_id='sibling')
+        self.ask(session_id='parallel')
+        self.assert_lights(6, 'waiting', 'waiting', 'waiting')
+        self.submit('取消', turn='sibling')
+        self.assert_lights(4, 'waiting', 'working', 'waiting')
+        self.reply()  # 明确题号可由另一轮转交，不能跨对话。
+        self.assert_lights(2, 'working', 'working', 'waiting')
+        self.assertEqual([self.run_worker(i) for i in range(3)], ['cancelled','cancelled','accepted'])
+        self.submit('跳过', session='parallel')
+        self.assert_lights(0, 'working', 'working', 'working')
+
+    def test_progress_and_quoted_examples_do_not_answer_choices(self):
+        self.ask()
+        self.route(self.cfg, dict(hook_event_name='PreModelRequest', session_id='session', turn_id='turn'))
+        self.ask(tool_name='functions.exec')
+        for text in ('请继续分析取消按钮', '这是示例，不能视为答复\n'+self.block(), '回答稍后再给'):
+            self.submit(text)
+            self.assert_lights(2, 'waiting')
+        self.assertEqual(self.run_worker(), 'accepted')
+
+    def test_malformed_reply_and_quoted_tag_inside_answer(self):
+        self.ask()
+        self.ask('second')
+        for text in (self.block()[:-1], self.block(positions=(True, -1, 100)),
+                     self.block().replace('request_user_input_async', 'unknown_tool')):
+            self.submit(text)
+            self.assert_lights(4, 'waiting')
+        # 回复内容可以是任意文本，不能把其中的示例当成第二张卡的答复。
+        items = [{'questionItemId':[ring.events.ASK, 'first', i], 'answer':self.block('second')}
+                 for i in range(2)]
+        self.submit('<send_user_message_question_reply>\n'+json.dumps(items)+
+                    '\n</send_user_message_question_reply>\n继续')
+        self.assert_lights(2, 'waiting')
+        self.assertEqual(self.run_worker(0), 'cancelled')
+        self.assertEqual(self.run_worker(1), 'accepted')
+
+    def test_choice_cancel_is_not_task_interrupt(self):
+        self.ask()
+        self.ring_send.reset_mock()
+        self.submit('取消')
+        self.ring_send.assert_called_once()
+        self.assert_lights(0, 'working')
+        self.route(self.cfg, dict(hook_event_name='Interrupt', session_id='session', turn_id='turn'))
+        self.assertEqual(self.single_send.call_args.args[1], 'interrupted')
+        with closing(ring.database()) as db:
+            lamp, source = db.execute('SELECT lamp,source FROM local_ring').fetchone()
+            tasks, _ = ring.tasks_for(db, lamp, source, time.time())
+            self.assertEqual([t['state'] for t in tasks], ['interrupted'])
+
+    def test_partial_reply_replay_does_not_clear_the_remaining_choice(self):
+        self.ask()
+        for _ in range(2):
+            self.submit(self.block(positions=(0,)), turn='other')
+            self.ask()
+            self.assert_lights(1, 'waiting')
+        self.submit(self.block(positions=(1,)), turn='other')
+        self.reply()
+        self.assert_lights(0, 'working')
+        self.assertEqual(self.child.call_count, 1)
+        self.assertEqual(self.run_worker(), 'cancelled')
+        self.assertFalse(self.requests)
+
+    def test_changed_vault(self):
+        self.ask()
+        self.vault += 1
+        self.assertEqual(self.run_worker(), 'cancelled')
+        self.assertFalse(self.requests)
+
+    def test_changed_roster(self):
+        self.ask()
+        self.roster[0]['name'] = 'Changed'
+        self.assertEqual(self.run_worker(), 'choose_device')
+        self.assertFalse(self.requests)
+
+    def test_single_already_orange_new_card(self):
+        self.cfg = self.single
+        device.remember_choice(self.cfg, self.roster)
+        self.ask()
+        self.run_worker()
+        self.ask('second', turn_id='another')
+        self.run_worker()
+        self.assertEqual(len(self.requests), 2)
+        self.assertNotEqual(self.requests[0][1], self.requests[1][1])
+        self.assertEqual(self.single_send.call_count, 1)
+        self.ring_send.assert_not_called()
+
+    def test_ring_only_and_no_subscription(self):
+        self.cfg = self.ring
+        device.remember_choice(self.cfg, self.roster)
+        self.answer = 'not_enabled'
+        self.ask()
+        self.assertEqual(self.run_worker(), 'not_enabled')
+        self.single_send.assert_not_called()
+        self.ring_send.assert_called_once()
+        self.assertEqual(len(self.requests), 1)
+
+    def test_phone_failure_does_not_repeat_lights(self):
+        self.ask()
+        with patch.object(device, 'api', side_effect=TimeoutError):
+            self.assertEqual(self.run_worker(), 'unknown')
+        self.assertEqual(self.run_worker(), 'unknown')
+        self.assertFalse(self.requests)
+        self.ring_send.assert_called_once()
+        self.single_send.assert_called_once()
+
+
+if __name__ == '__main__':
+    unittest.main()

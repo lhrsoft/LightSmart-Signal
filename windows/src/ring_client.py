@@ -118,6 +118,18 @@ def database(directory=DATA):
         if "enabled" not in {r[1] for r in db.execute("PRAGMA table_info(local_ring)")}:
             # Earlier previews sent only while busy. Require an explicit login before staying online.
             db.execute("ALTER TABLE local_ring ADD COLUMN enabled INTEGER NOT NULL DEFAULT 0")
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='retained'").fetchone():
+            db.execute("""CREATE TABLE retained(lamp TEXT, session TEXT, turn TEXT, stamp REAL,
+                PRIMARY KEY(lamp,session))""")
+            # 仅接续仍在线的旧版所选灯。每个会话只取最近主轮，不回放整天的历史。
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='tasks'").fetchone():
+                now = time.time()
+                db.execute("""INSERT INTO retained
+                    SELECT lamp,session,turn,stamp FROM (
+                        SELECT t.*,row_number() OVER (PARTITION BY t.session ORDER BY t.stamp DESC,t.rowid DESC) AS n
+                        FROM tasks t JOIN local_ring r USING(lamp)
+                        WHERE r.enabled=1 AND r.updated>=? AND t.stamp>=? AND t.phase IN ('working','done','interrupted'))
+                    WHERE n=1 AND phase='done' ORDER BY stamp DESC LIMIT 24""", (now-90, now-IDLE))
     return db
 
 
@@ -130,7 +142,7 @@ def configure(db, lamp, start=1, count=24):
             db.execute("UPDATE local_ring SET start=?,count=?,enabled=1,sent=NULL,ack=NULL", (start,count))
         else:
             events.prepare(db, lamp, time.time())
-            for name in ("questions", "tasks", "lights", "local_ring"):
+            for name in ("questions", "tasks", "retained", "lights", "local_ring"):
                 db.execute("DELETE FROM " + name)
             db.execute("INSERT INTO local_ring VALUES(1,?,?,?,?,0,NULL,0,NULL,0,1)",
                        (lamp, uuid.uuid4().hex, start, count))
@@ -142,18 +154,27 @@ def accept(db, event, now):
     with db:
         db.execute("BEGIN IMMEDIATE")
         row = db.execute("SELECT lamp FROM local_ring WHERE enabled=1").fetchone()
-        if not row or not events.transition(db, event, row[0], now):
+        change = events.transition(db, event, row[0], now) if row else None
+        if not change:
             return False
-        # A reply can arrive long after the old working timeout, under a different turn.
-        if event.get("hook_event_name") == "UserPromptSubmit":
-            for call, index in events.answers(event.get("prompt")):
-                session = events.fingerprint(event["session_id"])
-                db.execute("""UPDATE tasks SET stamp=? WHERE lamp=? AND session=? AND phase='working'
-                    AND turn=(SELECT turn FROM questions WHERE lamp=? AND session=?
-                    AND call=? AND position=? AND answered=1)""",
-                    (now, row[0], session, row[0], session, call, index))
+        name = event["hook_event_name"]
+        if not event.get("agent_id") and name != "SessionEnd" and not (
+                name == "UserPromptSubmit" and change == "choice"):
+            session = events.fingerprint(event["session_id"])
+            turn = events.fingerprint(event["turn_id"])
+            if name == "Stop":
+                db.execute("INSERT OR REPLACE INTO retained VALUES(?,?,?,?)", (row[0], session, turn, now))
+                db.execute("""DELETE FROM retained WHERE rowid IN
+                    (SELECT rowid FROM retained ORDER BY stamp DESC,rowid DESC LIMIT -1 OFFSET 24)""")
+            else:
+                # 同一对话新一轮接替旧结果；其他对话的完成灯不受影响。
+                db.execute("DELETE FROM retained WHERE lamp=? AND session=? AND turn<>?", (row[0], session, turn))
         db.execute("UPDATE local_ring SET last_event=?", (now,))
-        return True
+        return change
+
+
+def task_key(source, session, turn):
+    return hashlib.sha256(f"{source}/{session}/{turn}".encode()).hexdigest()[:32]
 
 
 def tasks_for(db, lamp, source, now):
@@ -170,12 +191,15 @@ def tasks_for(db, lamp, source, now):
             continue
         if state not in STATES:
             continue
-        task_id = hashlib.sha256(f"{source}/{session}/{turn}".encode()).hexdigest()[:32]
+        task_id = task_key(source, session, turn)
         item = {"id": task_id, "state": state}
         if state in ("working", "waiting"):
             active.append(item)
-        elif stamp > now - FINISH:
+        elif state == "interrupted" and stamp > now - FINISH:
             ended.append((stamp, item))
+    # 完成灯与用于事件去重的 24 小时历史分开。后台续租不修改完成时间。
+    for session, turn, stamp in db.execute("SELECT session,turn,stamp FROM retained WHERE lamp=?", (lamp,)):
+        ended.append((stamp, {"id": task_key(source, session, turn), "state": "done"}))
     # Never evict an active task to display a completed one or to reshuffle priorities.
     ordered = active + [e[1] for e in sorted(ended, key=lambda e:e[0], reverse=True)]
     return ordered[:24], max(0, len(active) - 24)
@@ -193,6 +217,7 @@ def disconnect(db, settings, now, transport=post_snapshot):
         db.execute("UPDATE local_ring SET enabled=0,seq=?,ack=NULL,sent=NULL", (seq,))
         db.execute("DELETE FROM questions")
         db.execute("DELETE FROM tasks")
+        db.execute("DELETE FROM retained")
     if not enabled:
         return True
     if settings is None or target(settings) != lamp:
@@ -233,6 +258,8 @@ def _deliver(db,settings,now,transport,task_display):
         items, excess = tasks_for(db, lamp, source, now)
         # A logged-in computer keeps its share even when the task list is empty.
         packet = dict(sourceID=source, start=start, count=count, tasks=items, online=True)
+        if any(item["state"] == "done" for item in items):
+            packet["retainDone"] = True
         fingerprint = events.fingerprint(json.dumps(packet))
         if task_display is None and fingerprint == last and now - updated < LEASE_REFRESH:
             return True
@@ -252,6 +279,7 @@ def _deliver(db,settings,now,transport,task_display):
             if changed:
                 db.execute("DELETE FROM questions")
                 db.execute("DELETE FROM tasks")
+                db.execute("DELETE FROM retained")
         return False
     except RateLimit:
         with db:
@@ -272,9 +300,18 @@ def _deliver(db,settings,now,transport,task_display):
     info = {"slots":answer["slots"], "overflow":excess+answer["overflow"], "at":int(now),
             "activeSources":answer["activeSources"], "range":part}
     with db:
-        db.execute("""UPDATE local_ring SET sent=?,updated=?,ack=?
+        changed = db.execute("""UPDATE local_ring SET sent=?,updated=?,ack=?
             WHERE lamp=? AND source=? AND start=? AND count=? AND seq=?""",
-            (fingerprint, now, json.dumps(info), lamp, source, start, count, seq))
+            (fingerprint, now, json.dumps(info), lamp, source, start, count, seq)).rowcount
+        # 服务器已确认按灭的旧结果让位或被挤出时，只释放本次快照里的对应项。
+        assigned = answer.get("assigned")
+        if changed and packet.get("retainDone") and isinstance(assigned, list):
+            visible = {entry["id"] for entry in assigned}
+            removed = {item["id"] for item in items if item["state"] == "done"} - visible
+            if removed:
+                held = db.execute("SELECT session,turn FROM retained WHERE lamp=?", (lamp,)).fetchall()
+                db.executemany("DELETE FROM retained WHERE lamp=? AND session=? AND turn=?",
+                    ((lamp,s,t) for s,t in held if task_key(source,s,t) in removed))
     if task_display is None:return True
     result={"trialSlot":slot}
     if slot and 'trialFrame' in answer:
